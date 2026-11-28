@@ -184,10 +184,13 @@ async function startRecording() {
         selfBrowserSurface: 'exclude',
       });
     } else {
-      // Camera-only mode records the camera without opening the screen picker.
+      // Camera-only mode always fills the recording frame with the webcam.
+      // It never asks for screen sharing.
       el.camera.checked = true;
       el.layout.value = 'camera';
+      el.camOptions.hidden = false;
       el.sysAudio.checked = false;
+      syncCamUI();
     }
 
     if (el.mic.checked) {
@@ -227,8 +230,11 @@ async function startRecording() {
     }
 
     if (el.countdown.checked) await runCountdown();
-    const captureTrack = cameraOnlyMode ? camStream?.getVideoTracks()[0] : displayStream?.getVideoTracks()[0];
-    if (!captureTrack || captureTrack.readyState === 'ended') throw new Error(cameraOnlyMode ? 'Camera was stopped.' : 'Sharing was stopped.');
+    const sourceTrack = cameraOnlyMode ? camStream?.getVideoTracks()[0] : displayStream?.getVideoTracks()[0];
+    const outputTrack = compositing ? canvasStream?.getVideoTracks()[0] : sourceTrack;
+    if (!sourceTrack || sourceTrack.readyState !== 'live' || !outputTrack || outputTrack.readyState !== 'live') {
+      throw new Error(cameraOnlyMode ? 'Camera video could not be started. Check camera permission and close any other app using the webcam.' : 'Screen sharing was stopped.');
+    }
 
     const finalStream = await buildStream();
     const mime = el.format.value;
@@ -256,7 +262,8 @@ async function startRecording() {
     recorder.onstop = finalize;
     recorder.onerror = (e) => say(t('msg.recerr', { m: e.error?.message || 'unknown' }), true);
 
-    captureTrack.addEventListener('ended', () => stopRecording());
+    sourceTrack.addEventListener('ended', () => stopRecording());
+    if (outputTrack !== sourceTrack) outputTrack.addEventListener('ended', () => stopRecording());
 
     recorder.start(1000);
     recording = true; paused = false;
@@ -469,6 +476,10 @@ async function startCompositor() {
   await Promise.all([camVideo ? videoReady(camVideo) : null, screenVideo ? videoReady(screenVideo) : null]);
 
   const sourceVideo = screenVideo || camVideo;
+  if (cameraOnlyMode && (!camVideo || !camVideo.videoWidth || !camVideo.videoHeight)) {
+    throw new Error('The webcam connected, but no video frames arrived. Check that the camera is not being used by another app, then try again.');
+  }
+  if (cameraOnlyMode) el.layout.value = 'camera';
   const sourceTrack = displayStream
     ? displayStream.getVideoTracks()[0]
     : camStream?.getVideoTracks()[0];
@@ -483,7 +494,9 @@ async function startCompositor() {
   el.canvas.width = W - (W % 2);
   el.canvas.height = H - (H % 2);
   ctx2d = el.canvas.getContext('2d', { alpha: false });
+  if (!el.canvas.captureStream) throw new Error('This browser cannot record camera video. Try the latest Chrome or Edge.');
   canvasStream = el.canvas.captureStream(Number(el.fps.value));
+  if (!canvasStream.getVideoTracks().length) throw new Error('Could not create the camera recording video track.');
 
   compositing = true;
   timerWorker = new Worker('timer-worker.js');
