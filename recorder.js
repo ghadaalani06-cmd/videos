@@ -166,8 +166,9 @@ async function startRecording() {
     say(t('msg.novideo'), true);
     return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    say('Camera and microphone capture are unavailable in this browser. Try a current browser over HTTPS.', true);
+  if ((cameraOnlyMode || el.camera.checked || el.mic.checked) &&
+      (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
+    say('Camera and microphone capture are unavailable in this browser. Try a current browser over HTTPS, or turn off camera and microphone.', true);
     return;
   }
   say('');
