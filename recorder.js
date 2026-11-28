@@ -525,15 +525,29 @@ async function startCompositor() {
   if (!canvasStream.getVideoTracks().length) throw new Error('Could not create the camera recording video track.');
 
   compositing = true;
-  timerWorker = new Worker('timer-worker.js');
-  timerWorker.onmessage = drawFrame;
-  timerWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / Number(el.fps.value)) });
+  // Worker timers are an optimization, not a requirement. Some browsers or
+  // privacy settings block workers; fall back to a main-thread draw loop.
+  try {
+    timerWorker = new Worker(new URL('timer-worker.js', document.baseURI));
+    timerWorker.onmessage = drawFrame;
+    timerWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / Number(el.fps.value)) });
+  } catch (workerError) {
+    timerWorker = null;
+    drawFallbackTimer();
+  }
   drawFrame();
+}
+
+let fallbackDrawTimer = null;
+function drawFallbackTimer() {
+  clearInterval(fallbackDrawTimer);
+  fallbackDrawTimer = setInterval(drawFrame, Math.max(16, Math.round(1000 / Number(el.fps.value))));
 }
 
 function stopCompositor() {
   compositing = false;
   if (timerWorker) { timerWorker.postMessage({ cmd: 'stop' }); timerWorker.terminate(); timerWorker = null; }
+  clearInterval(fallbackDrawTimer); fallbackDrawTimer = null;
   [camVideo, screenVideo].forEach((v) => { if (v) { v.srcObject = null; v.remove(); } });
   camVideo = screenVideo = null;
   if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
