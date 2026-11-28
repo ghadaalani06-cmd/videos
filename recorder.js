@@ -179,8 +179,9 @@ async function startRecording() {
       // Let the browser's native picker choose a tab, window, or entire screen.
       displayStream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: fps }, width: { ideal: w }, height: { ideal: h } },
-        audio: el.sysAudio.checked ? { echoCancellation: false, noiseSuppression: false } : false,
-        systemAudio: 'include',
+        // Screen-capture audio is a boolean request; processing constraints belong on getUserMedia().
+        audio: !!el.sysAudio.checked,
+        ...(el.sysAudio.checked ? { systemAudio: 'include' } : {}),
         selfBrowserSurface: 'exclude',
       });
     } else {
@@ -211,7 +212,6 @@ async function startRecording() {
       }
     }
 
-    stopCamTest();
     if (cameraOnlyMode || el.camera.checked || bgOn()) {
       try {
         await startCompositor();
@@ -240,8 +240,9 @@ async function startRecording() {
     const mime = el.format.value;
     currentExt = el.format.selectedOptions[0]?.dataset.ext || 'webm';
 
+    if (!window.MediaRecorder) throw new Error('Recording is not supported in this browser. Try the latest Chrome, Edge, or Safari.');
     recorder = new MediaRecorder(finalStream, {
-      mimeType: mime,
+      ...(mime ? { mimeType: mime } : {}),
       videoBitsPerSecond: BITRATES[el.quality.value],
       audioBitsPerSecond: 128000,
     });
@@ -288,13 +289,19 @@ async function buildStream() {
   const micTracks = micStream ? micStream.getAudioTracks() : [];
   let audioTracks = [];
   if (sysTracks.length || micTracks.length) {
-    audioCtx = new AudioContext();
-    await audioCtx.resume().catch(() => {});
-    const dest = audioCtx.createMediaStreamDestination();
-    if (sysTracks.length) audioCtx.createMediaStreamSource(new MediaStream(sysTracks)).connect(dest);
-    if (micTracks.length) await connectMic(new MediaStream(micTracks), dest);
-    audioTracks = dest.stream.getAudioTracks();
-    mixedTrack = audioTracks[0] || null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+      await audioCtx.resume().catch(() => {});
+      const dest = audioCtx.createMediaStreamDestination();
+      if (sysTracks.length) audioCtx.createMediaStreamSource(new MediaStream(sysTracks)).connect(dest);
+      if (micTracks.length) await connectMic(new MediaStream(micTracks), dest);
+      audioTracks = dest.stream.getAudioTracks();
+      mixedTrack = audioTracks[0] || null;
+    } else {
+      // Keep recording video and available audio on browsers without Web Audio.
+      audioTracks = [...sysTracks, ...micTracks];
+    }
   } else if (el.sysAudio.checked) {
     say(t('msg.noaudio'));
   }
@@ -459,10 +466,20 @@ function videoReady(v) {
 async function startCompositor() {
   if (el.camera.checked) {
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: false,
-      });
+      // Reuse the already-open preview stream instead of reopening the webcam.
+      if (camTestPromise) await camTestPromise;
+      const previewTrack = camTestStream?.getVideoTracks().find((track) => track.readyState === 'live');
+      if (previewTrack) {
+        camStream = camTestStream;
+        camTestStream = null;
+        camTest.srcObject = null;
+        camTest.classList.remove('on');
+      } else {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: false,
+        });
+      }
       camVideo = hiddenVideo(camStream);
     } catch (e) {
       camFail(e);
@@ -700,7 +717,7 @@ $('editBtn').addEventListener('click', async () => {
 
 // ---------- camera test preview (see your face before you record) ----------
 const camTest = $('camLive'), camNote = $('camNote');
-let camTestStream = null;
+let camTestStream = null, camTestPromise = null;
 
 function applyMirror() { camTest.style.transform = el.mirror.checked ? 'scaleX(-1)' : 'none'; }
 el.mirror.addEventListener('change', applyMirror);
@@ -712,20 +729,24 @@ el.camera.addEventListener('change', () => {
 
 async function startCamTest() {
   stopCamTest();
-  try {
-    camTestStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-      audio: false,
-    });
-    camTest.srcObject = camTestStream;
-    camTest.classList.add('on');
-    applyMirror();
-    camTest.play().catch(() => {});
-  } catch (e) {
-    camFail(e);
-    el.camera.checked = false;
-    syncCamUI();
-  }
+  const pending = (async () => {
+    try {
+      camTestStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      });
+      camTest.srcObject = camTestStream;
+      camTest.classList.add('on');
+      applyMirror();
+      await camTest.play().catch(() => {});
+    } catch (e) {
+      camFail(e);
+      el.camera.checked = false;
+      syncCamUI();
+    }
+  })();
+  camTestPromise = pending;
+  try { await pending; } finally { if (camTestPromise === pending) camTestPromise = null; }
 }
 function stopCamTest() {
   if (camTestStream) { camTestStream.getTracks().forEach((t) => t.stop()); camTestStream = null; }
