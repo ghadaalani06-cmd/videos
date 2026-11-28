@@ -177,12 +177,12 @@ async function startRecording() {
       // displaySurface is a read-only track setting, not a valid getDisplayMedia
       // constraint. Passing it here makes browsers reject the capture request.
       // Let the browser's native picker choose a tab, window, or entire screen.
+      // Keep the capture request to the standard cross-browser options.
+      // Experimental picker hints (systemAudio/selfBrowserSurface) can cause
+      // capture requests to fail before the browser opens its screen picker.
       displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: fps }, width: { ideal: w }, height: { ideal: h } },
-        // Screen-capture audio is a boolean request; processing constraints belong on getUserMedia().
+        video: true,
         audio: !!el.sysAudio.checked,
-        ...(el.sysAudio.checked ? { systemAudio: 'include' } : {}),
-        selfBrowserSurface: 'exclude',
       });
     } else {
       // Camera-only mode always fills the recording frame with the webcam.
