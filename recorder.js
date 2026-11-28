@@ -951,98 +951,20 @@ function buildSrt() {
 M.dlMin.addEventListener('click', () => saveText(safeName(M.title.value) + '-minutes.md', buildMinutes(), 'text/markdown'));
 M.dlSrt.addEventListener('click', () => saveText(safeName(M.title.value) + '.srt', buildSrt(), 'application/x-subrip'));
 M.copy.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(buildMinutes()); say(t('copied')); } catch (_) {}
-});
-
-// ---------- language switch: refresh text that scripts set ----------
-document.addEventListener('langchange', () => {
-  el.start.textContent = t(mode.meeting ? 'start.meeting' : 'start');
-  el.pause.textContent = paused ? t('resume') : t('pause');
-  el.badgeText.textContent = paused ? t('badge.paused') : t('badge.rec');
-  el.pickFile.textContent = fileHandle ? t('pick.set', { name: fileHandle.name }) : t('pick');
-  el.floatBtn.textContent = pipWin ? t('float.close') : t('float');
-  syncFloat();
-  renderItems();
-  if (el.msg.textContent && !recording) say('');
-  if (mode.meeting && !recording && M.lang.value.slice(0, 2) !== LANG) M.lang.value = LANG === 'ar' ? 'ar-AE' : 'en-US';
-});
-
-
-// ===================== Background (styled backdrop behind your screen) =====================
-const bgSwatches = $('bgSwatches'), bgOptions = $('bgOptions'), bgFile = $('bgFile'), bgNote = $('bgNote');
-const bgPad = $('bgPad'), bgRadius = $('bgRadius'), bgShadow = $('bgShadow'), bgUploadBtn = $('bgUploadBtn');
-const BG = { type: 'none', img: null, url: null, imgId: 0 };
-const BG_PRESETS = {
-  violet: ['#7c5cff', '#1b1e5a'], sunset: ['#ff7a59', '#e8204a', '#5b3df0'], ocean: ['#0f766e', '#164e63', '#0f1226'],
-  mint: ['#4fe3a0', '#0f766e'], night: ['#0f1226', '#2a2f5e'], sand: ['#f2d7a6', '#e7a97b'], paper: ['#eef0ff', '#cfd6ff'],
-};
-function bgOn() { return BG.type !== 'none'; }
-
-function paintBg(ctx, W, H) {
-  if (BG.type === 'image' && BG.img) {
-    const iw = BG.img.width, ih = BG.img.height, sc = Math.max(W / iw, H / ih);
-    const dw = iw * sc, dh = ih * sc;
-    ctx.drawImage(BG.img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    return;
-  }
-  const stops = BG_PRESETS[BG.type] || BG_PRESETS.night;
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-}
-
-// Where the screen sits on the background (padding, rounded corners).
-function frameGeom(area, aspect) {
-  const pad = Math.round(Math.min(area.w, area.h) * (+bgPad.value) / 100);
-  const iw = area.w - 2 * pad, ih = area.h - 2 * pad;
-  let dw = iw, dh = dw / aspect;
-  if (dh > ih) { dh = ih; dw = dh * aspect; }
-  return { x: area.x + pad + (iw - dw) / 2, y: area.y + pad + (ih - dh) / 2, dw, dh, r: dh * (+bgRadius.value) / 400 };
-}
-function paintShadow(ctx, g) {
-  ctx.save();
-  if (bgShadow.checked) { ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = g.dh * 0.05; ctx.shadowOffsetY = g.dh * 0.02; }
-  ctx.fillStyle = '#000';
-  ctx.beginPath(); ctx.roundRect(g.x, g.y, g.dw, g.dh, g.r); ctx.fill();
-  ctx.restore();
-}
-// Background + shadow are drawn once and reused for every frame (blurs are too slow to repeat 30 times a second).
-let backdrop = null, backdropKey = '';
-function getBackdrop(W, H, area, aspect) {
-  const key = [W, H, area.x, area.y, area.w, area.h, aspect.toFixed(4), BG.type, BG.imgId, bgPad.value, bgRadius.value, bgShadow.checked].join('|');
-  if (backdrop && key === backdropKey) return backdrop;
-  backdrop = backdrop || document.createElement('canvas');
-  backdrop.width = W; backdrop.height = H;
-  const c = backdrop.getContext('2d');
-  paintBg(c, W, H);
-  paintShadow(c, frameGeom(area, aspect));
-  backdropKey = key;
-  return backdrop;
-}
-// Used for the idle preview.
-function styledFrame(ctx, area, aspect, inner) {
-  const g = frameGeom(area, aspect);
-  paintShadow(ctx, g);
-  ctx.save();
-  ctx.beginPath(); ctx.roundRect(g.x, g.y, g.dw, g.dh, g.r); ctx.clip();
-  inner(g.x, g.y, g.dw, g.dh);
-  ctx.restore();
-}
-
-// Idle preview: shows how the background will look before you record.
-function refreshBgPreview() {
-  if (recording || compositing || el.start.hidden || el.start.disabled || !el.result.hidden) return;
-  if (!bgOn()) { el.screen.classList.remove('has-canvas', 'has-video'); return; }
-  el.canvas.width = 960; el.canvas.height = 540;
-  const ctx = el.canvas.getContext('2d');
-  paintBg(ctx, 960, 540);
-  styledFrame(ctx, { x: 0, y: 0, w: 960, h: 540 }, 16 / 9, (x, y, w, h) => {
-    ctx.fillStyle = '#0d1620'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#1b2238'; ctx.fillRect(x, y, w, h * 0.07);
-    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + w * 0.03 + i * w * 0.025, y + h * 0.035, h * 0.013, 0, 6.283); ctx.fill(); });
-    ctx.fillStyle = 'rgba(238,240,255,.16)';
-    [0.16, 0.24, 0.32, 0.40].forEach((f, i) => ctx.fillRect(x + w * 0.05, y + h * (f + 0.04), w * (0.55 - i * 0.07), h * 0.03));
+    const text = buildMinutes();
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
+    }
+    if (!copied) {
+      const field = document.createElement('textarea');
+      field.value = text; field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0';
+      document.body.appendChild(field); field.select(); field.setSelectionRange(0, field.value.length);
+      try { copied = document.execCommand('copy'); } catch (_) {}
+      field.remove();
+    }
+    setMsg(copied ? t('copied') : t('copy.error'));
   });
   el.screen.classList.add('has-canvas', 'has-video');
 }
