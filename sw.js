@@ -1,5 +1,5 @@
 // Caches the app so it opens offline once installed.
-const CACHE = 'screenrec-20261128-1';
+const CACHE = 'screenrec-20261129-1';
 const ASSETS = ["./app-theme.css", "./app-ui.js", "./auth-config.js", "./auth-guard.js", "./video-share.js", "./", "./clipstore.js", "./editor.css", "./editor.html", "./editor.js", "./gate-processor.js", "./hub.css", "./i18n.js", "./icons/icon128.png", "./icons/icon16.png", "./icons/icon192.png", "./icons/icon32.png", "./icons/icon48.png", "./icons/icon512.png", "./index.html", "./manifest.webmanifest", "./pwa.js", "./recorder.css", "./recorder.html", "./recorder.js", "./room.css", "./room.html", "./room.js", "./timer-worker.js"];
 
 self.addEventListener('install', (e) => {
