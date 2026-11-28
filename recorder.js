@@ -174,10 +174,11 @@ async function startRecording() {
         throw new Error('Screen recording is not supported in this browser. Use Camera only, or open this page in a supported desktop browser.');
       }
       // Ask for screen sharing only in Screen and Meeting modes.
-      const videoConstraints = { frameRate: { ideal: fps }, width: { ideal: w }, height: { ideal: h } };
-      if (el.source.value) videoConstraints.displaySurface = el.source.value;
+      // displaySurface is a read-only track setting, not a valid getDisplayMedia
+      // constraint. Passing it here makes browsers reject the capture request.
+      // Let the browser's native picker choose a tab, window, or entire screen.
       displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: videoConstraints,
+        video: { frameRate: { ideal: fps }, width: { ideal: w }, height: { ideal: h } },
         audio: el.sysAudio.checked ? { echoCancellation: false, noiseSuppression: false } : false,
         systemAudio: 'include',
         selfBrowserSurface: 'exclude',
