@@ -530,8 +530,21 @@ async function startCompositor() {
   try {
     timerWorker = new Worker(new URL('timer-worker.js', document.baseURI));
     timerWorker.onmessage = drawFrame;
+    timerWorker.onerror = () => {
+      if (!compositing || !timerWorker) return;
+      timerWorker.terminate();
+      timerWorker = null;
+      drawFallbackTimer();
+    };
+    timerWorker.onmessageerror = () => {
+      if (!compositing || !timerWorker) return;
+      timerWorker.terminate();
+      timerWorker = null;
+      drawFallbackTimer();
+    };
     timerWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / Number(el.fps.value)) });
   } catch (workerError) {
+    if (timerWorker) timerWorker.terminate();
     timerWorker = null;
     drawFallbackTimer();
   }
