@@ -95,6 +95,7 @@ async function updateFaceBackground(){
   finally{faceBusy=false;}
 }
 
+
 // ---------- setup ----------
 (function init() {
   const seen = new Set();
@@ -155,6 +156,7 @@ function stamp() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
 }
+
 // ---------- start ----------
 el.start.addEventListener('click', startRecording);
 
@@ -180,13 +182,20 @@ async function startRecording() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
         throw new Error('Screen recording is not supported in this browser. Use Camera only, or open this page in a supported desktop browser.');
       }
+      // Ask for screen sharing only in Screen and Meeting modes.
+      // displaySurface is a read-only track setting, not a valid getDisplayMedia
+      // constraint. Passing it here makes browsers reject the capture request.
       // Let the browser's native picker choose a tab, window, or entire screen.
+      // Keep the capture request to the standard cross-browser options.
+      // Experimental picker hints (systemAudio/selfBrowserSurface) can cause
+      // capture requests to fail before the browser opens its screen picker.
       displayStream = await navigator.mediaDevices.getDisplayMedia({
         video: true,
         audio: !!el.sysAudio.checked,
       });
     } else {
-      // Camera-only mode never asks for screen sharing.
+      // Camera-only mode always fills the recording frame with the webcam.
+      // It never asks for screen sharing.
       el.camera.checked = true;
       el.layout.value = 'camera';
       el.camOptions.hidden = false;
@@ -217,10 +226,10 @@ async function startRecording() {
         await startCompositor();
       } catch (e) {
         stopCompositor();
+        // Do not continue with an empty stream when camera-only capture fails.
         if (cameraOnlyMode) throw e;
       }
     }
-
     if (compositing) {
       el.screen.classList.add('has-canvas', 'has-video');
     } else {
@@ -230,146 +239,97 @@ async function startRecording() {
     }
 
     if (el.countdown.checked) await runCountdown();
-
-    const sourceTrack = cameraOnlyMode
-      ? camStream?.getVideoTracks()[0]
-      : displayStream?.getVideoTracks()[0];
-
-    const outputTrack = compositing
-      ? canvasStream?.getVideoTracks()[0]
-      : sourceTrack;
-
-    if (!sourceTrack || sourceTrack.readyState !== 'live' ||
-        !outputTrack || outputTrack.readyState !== 'live') {
-      throw new Error(cameraOnlyMode
-        ? 'Camera video could not be started. Check camera permission and close any other app using the webcam.'
-        : 'Screen sharing was stopped.');
+    const sourceTrack = cameraOnlyMode ? camStream?.getVideoTracks()[0] : displayStream?.getVideoTracks()[0];
+    const outputTrack = compositing ? canvasStream?.getVideoTracks()[0] : sourceTrack;
+    if (!sourceTrack || sourceTrack.readyState !== 'live' || !outputTrack || outputTrack.readyState !== 'live') {
+      throw new Error(cameraOnlyMode ? 'Camera video could not be started. Check camera permission and close any other app using the webcam.' : 'Screen sharing was stopped.');
     }
 
     const finalStream = await buildStream();
     const mime = el.format.value;
     currentExt = el.format.selectedOptions[0]?.dataset.ext || 'webm';
 
-    if (!window.MediaRecorder) {
-      throw new Error('Recording is not supported in this browser. Try the latest Chrome, Edge, or Safari.');
-    }
-
+    if (!window.MediaRecorder) throw new Error('Recording is not supported in this browser. Try the latest Chrome, Edge, or Safari.');
     recorder = new MediaRecorder(finalStream, {
       ...(mime ? { mimeType: mime } : {}),
       videoBitsPerSecond: BITRATES[el.quality.value],
       audioBitsPerSecond: 128000,
     });
 
-    chunks = [];
-    bytes = 0;
-    pausedTotal = 0;
-    writable = null;
-    writeChain = Promise.resolve();
-
+    chunks = []; bytes = 0; pausedTotal = 0;
+    writable = null; writeChain = Promise.resolve();
     if (fileHandle) writable = await fileHandle.createWritable();
 
     recorder.ondataavailable = (e) => {
       if (!e.data || !e.data.size) return;
       bytes += e.data.size;
-
       if (writable) {
-        writeChain = writeChain
-          .then(() => writable.write(e.data))
-          .catch((err) => say(t('msg.diskfail', { m: err.message }), true));
+        writeChain = writeChain.then(() => writable.write(e.data)).catch((err) => say(t('msg.diskfail', { m: err.message }), true));
       } else {
         chunks.push(e.data);
       }
     };
-
     recorder.onstop = finalize;
-    recorder.onerror = (e) => {
-      say(t('msg.recerr', { m: e.error?.message || 'unknown' }), true);
-    };
+    recorder.onerror = (e) => say(t('msg.recerr', { m: e.error?.message || 'unknown' }), true);
 
     sourceTrack.addEventListener('ended', () => stopRecording());
-    if (outputTrack !== sourceTrack) {
-      outputTrack.addEventListener('ended', () => stopRecording());
-    }
+    if (outputTrack !== sourceTrack) outputTrack.addEventListener('ended', () => stopRecording());
 
     recorder.start(1000);
-    recording = true;
-    paused = false;
+    recording = true; paused = false;
     startedAt = Date.now();
     timer = setInterval(tick, 250);
     setUI('recording');
     notifyBackground();
     say(t('msg.recording'));
     meetingOnStart();
-
   } catch (e) {
     cleanupStreams();
     el.screen.classList.remove('has-video');
     el.start.disabled = false;
     refreshBgPreview();
-    say(
-      e.name === 'NotAllowedError'
-        ? t('msg.cancelled')
-        : t('msg.startfail', { m: e.message }),
-      e.name !== 'NotAllowedError'
-    );
+    say(e.name === 'NotAllowedError' ? t('msg.cancelled') : t('msg.startfail', { m: e.message }), e.name !== 'NotAllowedError');
   }
 }
 
 async function buildStream() {
-  const videoTracks = compositing
-    ? canvasStream.getVideoTracks()
-    : (displayStream
-        ? displayStream.getVideoTracks()
-        : camStream.getVideoTracks());
-
+  const videoTracks = compositing ? canvasStream.getVideoTracks() : (displayStream ? displayStream.getVideoTracks() : camStream.getVideoTracks());
   const sysTracks = displayStream ? displayStream.getAudioTracks() : [];
   const micTracks = micStream ? micStream.getAudioTracks() : [];
   let audioTracks = [];
-
   if (sysTracks.length || micTracks.length) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-
     if (AudioContextClass) {
       audioCtx = new AudioContextClass();
       await audioCtx.resume().catch(() => {});
       const dest = audioCtx.createMediaStreamDestination();
-
-      if (sysTracks.length) {
-        audioCtx.createMediaStreamSource(new MediaStream(sysTracks)).connect(dest);
-      }
-      if (micTracks.length) {
-        await connectMic(new MediaStream(micTracks), dest);
-      }
-
+      if (sysTracks.length) audioCtx.createMediaStreamSource(new MediaStream(sysTracks)).connect(dest);
+      if (micTracks.length) await connectMic(new MediaStream(micTracks), dest);
       audioTracks = dest.stream.getAudioTracks();
       mixedTrack = audioTracks[0] || null;
     } else {
+      // Keep recording video and available audio on browsers without Web Audio.
       audioTracks = [...sysTracks, ...micTracks];
     }
   } else if (el.sysAudio.checked) {
     say(t('msg.noaudio'));
   }
-
   return new MediaStream([...videoTracks, ...audioTracks]);
 }
 
 function runCountdown() {
   return new Promise((resolve) => {
     let n = 3;
-
     const tickCount = () => {
-      if (n === 0) {
-        resolve();
-        return;
-      }
+      if (n === 0) { resolve(); return; }
       say(t('msg.countdown', { n }));
       n--;
       setTimeout(tickCount, 1000);
     };
-
     tickCount();
   });
 }
+
 // ---------- controls ----------
 el.pause.addEventListener('click', () => {
   if (!recorder) return;
@@ -467,7 +427,7 @@ function setUI(mode) {
   if (idle) refreshBgPreview();
   el.start.hidden = !idle;
   el.start.disabled = !idle;
-    el.live.hidden = mode !== 'recording';
+  el.live.hidden = mode !== 'recording';
   el.floatBtn.hidden = mode !== 'recording' || !window.documentPictureInPicture;
   el.badge.hidden = mode !== 'recording';
   el.badge.classList.remove('paused'); el.badgeText.textContent = t('badge.rec');
@@ -627,7 +587,7 @@ function drawContain(v, x, y, w, h) {
 }
 
 function drawFrame() {
-    if (!compositing || !ctx2d) return;
+  if (!compositing || !ctx2d) return;
   const W = el.canvas.width, H = el.canvas.height;
   const L = el.layout.value, mirror = el.mirror.checked, hasCam = !!camVideo;
   if(hasCam && faceBackgroundActive()) updateFaceBackground();
@@ -807,43 +767,357 @@ async function startCamTest() {
   stopCamTest();
   const pending = (async () => {
     try {
-          try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+      camTestStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
         audio: false,
       });
-      camTestStream = stream;
-      camTest.srcObject = stream;
+      camTest.srcObject = camTestStream;
       camTest.classList.add('on');
       applyMirror();
-      await camTest.play();
-      camNote.hidden = true;
+      await camTest.play().catch(() => {});
     } catch (e) {
       camFail(e);
+      el.camera.checked = false;
+      syncCamUI();
     }
   })();
   camTestPromise = pending;
-  await pending;
-  camTestPromise = null;
+  try { await pending; } finally { if (camTestPromise === pending) camTestPromise = null; }
 }
-
 function stopCamTest() {
-  if (camTestStream) {
-    camTestStream.getTracks().forEach((track) => track.stop());
-    camTestStream = null;
-  }
+  if (camTestStream) { camTestStream.getTracks().forEach((t) => t.stop()); camTestStream = null; }
   camTest.srcObject = null;
   camTest.classList.remove('on');
 }
-
 function camFail(e) {
+  let msg;
+  if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+    const extId = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
+    msg = extId
+      ? t('cam.blocked.ext', { url: 'chrome://settings/content/siteDetails?site=chrome-extension%3A%2F%2F' + extId })
+      : t('cam.blocked.web');
+  } else if (e.name === 'NotFoundError') {
+    msg = t('cam.notfound');
+  } else if (e.name === 'NotReadableError') {
+    msg = t('cam.busy');
+  } else {
+    msg = t('cam.other', { m: e.message || e.name });
+  }
+  camNote.textContent = msg;
   camNote.hidden = false;
-  camNote.textContent = e.name === 'NotAllowedError'
-    ? 'Camera permission was denied. Allow camera access in your browser settings.'
-    : `Camera unavailable: ${e.message}`;
 }
 
 
-// ---------- background and framing ----------
+// ===================== Meeting mode =====================
+const mode = { meeting: false, presetApplied: false };
+const M = {
+  title: $('meetTitle'), lang: $('speechLang'), on: $('transcribeOn'),
+  panel: $('meetingPanel'), section: $('meetSection'),
+  transcript: $('transcript'), tEmpty: $('transcriptEmpty'),
+  noteType: $('noteType'), noteText: $('noteText'), noteAdd: $('noteAdd'), noteList: $('noteList'), markBtn: $('markBtn'),
+  modeScreen: $('modeScreen'), modeMeeting: $('modeMeeting'), modeCamera: $('modeCamera'), result: $('meetResult'),
+  dlMin: $('dlMinutes'), dlSrt: $('dlSrt'), copy: $('copyMinutes'),
+};
+let mixedTrack = null;
+let lines = [], items = [], meetStart = 0, meetDurMs = 0;
+let sr = null, srWanted = false, interimEl = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-      
+function setMode(meeting, cameraOnly = false, previewCamera = true) {
+  mode.meeting = meeting;
+  cameraOnlyMode = cameraOnly;
+  document.body.classList.toggle('meeting-mode', meeting);
+  M.modeScreen.classList.toggle('on', !meeting && !cameraOnly);
+  M.modeMeeting.classList.toggle('on', meeting);
+  M.modeCamera.classList.toggle('on', cameraOnly);
+  M.modeScreen.setAttribute('aria-pressed', String(!meeting && !cameraOnly));
+  M.modeMeeting.setAttribute('aria-pressed', String(meeting));
+  M.modeCamera.setAttribute('aria-pressed', String(cameraOnly));
+  el.camera.checked = cameraOnly;
+  if (cameraOnly) {
+    el.camOptions.hidden = false; el.layout.value = 'camera';
+    el.sysAudio.checked = false; el.mic.checked = true; el.micOptions.hidden = false;
+    // Start the live webcam preview as soon as Camera only is selected.
+    // getUserMedia() uses the computer's default connected camera and lets
+    // the browser show its normal permission prompt.
+    if (previewCamera) startCamTest();
+  } else {
+    stopCamTest();
+    syncCamUI();
+  }
+  M.panel.hidden = cameraOnly || (!meeting && !$('screenTranscriptOn').checked);
+  M.section.hidden = cameraOnly || (!meeting && !$('screenTranscriptOn').checked);
+  M.result.hidden = true;
+  el.start.textContent = t(cameraOnly ? 'start.camera' : meeting ? 'start.meeting' : 'start');
+  if (meeting && !mode.presetApplied) {
+    mode.presetApplied = true;
+    el.source.value = 'browser'; el.sysAudio.checked = true;
+    el.mic.checked = true; el.micOptions.hidden = false;
+    el.quality.value = '720'; el.fps.value = '30'; el.countdown.checked = false;
+    M.lang.value = LANG === 'ar' ? 'ar-AE' : 'en-US';
+  }
+}
+M.modeScreen.addEventListener('click', () => { if (!recording) setMode(false, false); });
+M.modeMeeting.addEventListener('click', () => { if (!recording) setMode(true, false); });
+M.modeCamera.addEventListener('click', () => { if (!recording) setMode(false, true); });
+ 
+// Adapt the default mode to browsers that cannot share their screen.
+// Camera recording remains available where getUserMedia and MediaRecorder exist.
+const canShareScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+const canUseCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+if (!canShareScreen) {
+  M.modeScreen.disabled = true;
+  M.modeMeeting.disabled = true;
+  setMode(false, true, false);
+  const notice = $('unsupported');
+  notice.textContent = canUseCamera && window.MediaRecorder
+    ? t('unsupported.cameraFallback')
+    : t('unsupported.capture');
+  notice.hidden = false;
+}
+if (!canUseCamera || !window.MediaRecorder) {
+  M.modeCamera.disabled = true;
+  if (!window.MediaRecorder) {
+    el.start.disabled = true;
+    say(t('msg.novideo'), true);
+  }
+}
+
+if (new URLSearchParams(location.search).get('mode') === 'meeting') setMode(true);
+
+// ---------- helpers ----------
+const hms = (ms) => fmtTime(ms);
+function saveText(name, text, type) {
+  const blob = new Blob(['\ufeff' + text], { type: type + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const safeName = (s) => (s || 'meeting').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'meeting';
+
+// ---------- transcript ----------
+function addLine(text) {
+  const ms = Math.max(0, elapsed());
+  lines.push({ ms, text, lang: M.lang.value });
+  if (interimEl) { interimEl.remove(); interimEl = null; }
+  M.tEmpty.hidden = true;
+  const p = document.createElement('p');
+  p.className = 'line';
+  const ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = hms(ms);
+  const tx = document.createElement('span'); tx.className = 'tx'; tx.dir = 'auto'; tx.textContent = text;
+  p.append(ts, tx);
+  M.transcript.appendChild(p);
+  M.transcript.scrollTop = M.transcript.scrollHeight;
+}
+function showInterim(text) {
+  if (!text) { if (interimEl) { interimEl.remove(); interimEl = null; } return; }
+  if (!interimEl) {
+    interimEl = document.createElement('p'); interimEl.className = 'line interim';
+    const ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = '…';
+    const tx = document.createElement('span'); tx.className = 'tx'; tx.dir = 'auto';
+    interimEl.append(ts, tx);
+    M.transcript.appendChild(interimEl);
+  }
+  interimEl.querySelector('.tx').textContent = text;
+  M.transcript.scrollTop = M.transcript.scrollHeight;
+}
+function launchSR() {
+  if (!SR) return;
+  sr = new SR();
+  sr.continuous = true; sr.interimResults = true; sr.maxAlternatives = 1; sr.lang = M.lang.value;
+  sr.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], tx = r[0].transcript.trim();
+      if (r.isFinal) { if (tx) addLine(tx); } else interim += tx + ' ';
+    }
+    showInterim(interim.trim());
+  };
+  sr.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { srWanted = false; say(t('meet.srdenied'), true); }
+    else if (e.error === 'network') { srWanted = false; say(t('meet.srnet'), true); }
+  };
+  sr.onend = () => {
+    showInterim('');
+    if (srWanted && recording && !paused) setTimeout(() => { if (srWanted && recording && !paused) launchSR(); }, 250);
+  };
+  try {
+    // Newer Chrome can listen to the mixed meeting audio; older versions ignore the argument and use the microphone.
+    if (mixedTrack && mixedTrack.readyState === 'live') sr.start(mixedTrack); else sr.start();
+  } catch (_) {
+    try { sr.start(); } catch (__) {}
+  }
+}
+function stopSR() {
+  srWanted = false;
+  if (sr) { try { sr.stop(); } catch (_) {} sr = null; }
+  showInterim('');
+}
+M.lang.addEventListener('change', () => {
+  if (srWanted && recording && !paused) { if (sr) { try { sr.abort(); } catch (_) {} } }
+});
+
+// ---------- notes ----------
+function addItem(type, text) {
+  items.push({ ms: Math.max(0, elapsed()), type, text });
+  renderItems();
+}
+function renderItems() {
+  M.noteList.innerHTML = '';
+  items.forEach((it, idx) => {
+    const li = document.createElement('li');
+    li.className = 'note ' + it.type;
+    const ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = hms(it.ms);
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = t('note.' + it.type);
+    const tx = document.createElement('span'); tx.className = 'tx'; tx.dir = 'auto'; tx.textContent = it.text || '';
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'x'; rm.textContent = '×';
+    rm.setAttribute('aria-label', t('note.remove'));
+    rm.addEventListener('click', () => { items.splice(idx, 1); renderItems(); });
+    li.append(ts, tag, tx, rm);
+    M.noteList.appendChild(li);
+  });
+}
+function submitNote() {
+  const text = M.noteText.value.trim();
+  if (!text) return;
+  addItem(M.noteType.value, text);
+  M.noteText.value = '';
+}
+M.noteAdd.addEventListener('click', submitNote);
+M.noteText.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitNote(); } });
+M.markBtn.addEventListener('click', () => { if (recording) addItem('moment', ''); });
+document.addEventListener('keydown', (e) => {
+  if (!mode.meeting || !recording) return;
+  if (['input', 'textarea', 'select'].includes((e.target.tagName || '').toLowerCase())) return;
+  if (e.key === 'm' || e.key === 'M') addItem('moment', '');
+});
+
+// ---------- lifecycle hooks (called from the recorder code above) ----------
+function meetingOnStart() {
+  if (!mode.meeting && !$('screenTranscriptOn').checked) return;
+  lines = []; items = []; meetStart = Date.now(); meetDurMs = 0;
+  M.transcript.querySelectorAll('.line').forEach((n) => n.remove());
+  M.tEmpty.hidden = false; renderItems(); M.result.hidden = true;
+  if (M.on.checked && (mode.meeting || $('screenTranscriptOn').checked)) {
+    if (!SR) say(t('meet.nosr'), true);
+    else { srWanted = true; launchSR(); }
+  }
+}
+function meetingOnPause(isPaused) {
+  if ((!mode.meeting && !$('screenTranscriptOn').checked) || !srWanted) return;
+  if (isPaused) { if (sr) { try { sr.stop(); } catch (_) {} } }
+  else launchSR();
+}
+function meetingOnStop() {
+  if (!mode.meeting && !$('screenTranscriptOn').checked) { stopSR(); return; }
+  meetDurMs = Math.max(0, elapsed());
+  stopSR();
+  M.result.hidden = !(lines.length || items.length);
+  if (!mode.meeting) M.result.hidden = true;
+}
+
+// ---------- minutes + captions ----------
+function buildMinutes() {
+  const title = M.title.value.trim() || t('min.untitled');
+  const when = new Date(meetStart || Date.now()).toLocaleString(LANG === 'ar' ? 'ar-AE' : 'en-GB');
+  let md = `# ${title}\n\n${when} · ${t('min.duration')}: ${hms(meetDurMs)}\n\n`;
+  const section = (type, head, fmtItem) => {
+    const arr = items.filter((i) => i.type === type);
+    if (!arr.length) return;
+    md += `## ${head}\n\n` + arr.map(fmtItem).join('\n') + '\n\n';
+  };
+  section('action', t('min.actions'), (i) => `- [ ] [${hms(i.ms)}] ${i.text}`);
+  section('decision', t('min.decisions'), (i) => `- [${hms(i.ms)}] ${i.text}`);
+  section('note', t('min.notes'), (i) => `- [${hms(i.ms)}] ${i.text}`);
+  section('moment', t('min.moments'), (i) => `- [${hms(i.ms)}] ${i.text || t('note.moment')}`);
+  if (lines.length) md += `## ${t('min.transcript')}\n\n` + lines.map((l) => `[${hms(l.ms)}] ${l.text}`).join('\n\n') + '\n';
+  return md;
+}
+function srtTime(ms) {
+  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000), x = Math.floor(ms % 1000);
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(h)}:${p(m)}:${p(s)},${p(x, 3)}`;
+}
+function buildSrt() {
+  return lines.map((l, i) => {
+    const next = lines[i + 1] ? lines[i + 1].ms - 20 : l.ms + 4000;
+    const end = Math.max(Math.min(next, l.ms + 8000), l.ms + 200);
+    return `${i + 1}\n${srtTime(l.ms)} --> ${srtTime(end)}\n${l.text}\n`;
+  }).join('\n');
+}
+M.dlMin.addEventListener('click', () => saveText(safeName(M.title.value) + '-minutes.md', buildMinutes(), 'text/markdown'));
+M.dlSrt.addEventListener('click', () => saveText(safeName(M.title.value) + '.srt', buildSrt(), 'application/x-subrip'));
+M.copy.addEventListener('click', async () => {
+    const text = buildMinutes();
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
+    }
+    if (!copied) {
+      const field = document.createElement('textarea');
+      field.value = text; field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0';
+      document.body.appendChild(field); field.select(); field.setSelectionRange(0, field.value.length);
+      try { copied = document.execCommand('copy'); } catch (_) {}
+      field.remove();
+    }
+    say(copied ? t('copied') : t('copy.error'), !copied);
+  });
+
+el.screen.classList.add('has-canvas', 'has-video');
+
+function selectBg(type) {
+  BG.type = type;
+  bgSwatches.querySelectorAll('.sw').forEach((b) => {
+    const on = b.dataset.bg === type;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  bgOptions.hidden = type === 'none';
+  bgNote.hidden = true;
+  refreshBgPreview();
+}
+bgSwatches.addEventListener('click', (e) => {
+  const b = e.target.closest('.sw');
+  if (!b || b.disabled) return;
+  if (b.dataset.bg === 'image') { bgFile.click(); return; }
+  selectBg(b.dataset.bg);
+});
+bgFile.addEventListener('change', async () => {
+  const f = bgFile.files[0];
+  bgFile.value = '';
+  if (!f) return;
+  try {
+    const img = await createImageBitmap(f);
+    BG.img = img; BG.imgId++;
+    if (BG.url) URL.revokeObjectURL(BG.url);
+    BG.url = URL.createObjectURL(f);
+    bgUploadBtn.style.backgroundImage = `url("${BG.url}")`;
+    bgUploadBtn.textContent = '';
+    selectBg('image');
+  } catch (_) {
+    bgNote.textContent = t('bg.badimage');
+    bgNote.hidden = false;
+  }
+});
+[bgPad, bgRadius, bgShadow].forEach((n) => n.addEventListener('input', refreshBgPreview));
+
+$('screenTranscriptOn').addEventListener('change', () => { if(!mode.meeting){ M.panel.hidden=!$('screenTranscriptOn').checked; M.section.hidden=!$('screenTranscriptOn').checked; } });
+
+// Share the generated video file through the device's native share sheet when supported.
+function addVideoShareButton(container, downloadLink) {
+  if (container.querySelector('.video-share-btn')) return;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'secondary video-share-btn'; btn.textContent = 'Share video';
+  btn.addEventListener('click', async () => {
+    try {
+      const response = await fetch(downloadLink.href); const blob = await response.blob();
+      const file = new File([blob], downloadLink.download || 'ScreenStudio-video.' + (blob.type.includes('mp4') ? 'mp4' : 'webm'), { type: blob.type || 'video/webm' });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) await navigator.share({ files: [file], title: 'ScreenStudio video' });
+      else { downloadLink.click(); alert('Video sharing is not supported here. The video was downloaded so you can attach it in another app.'); }
+    } catch (err) { if (err.name !== 'AbortError') alert('Could not share this video. Try downloading it first.'); }
+  }); container.appendChild(btn);
+}
+
+document.addEventListener('DOMContentLoaded', () => addVideoShareButton(el.result, el.download));
