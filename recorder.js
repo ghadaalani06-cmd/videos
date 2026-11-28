@@ -964,10 +964,10 @@ M.copy.addEventListener('click', async () => {
       try { copied = document.execCommand('copy'); } catch (_) {}
       field.remove();
     }
-    setMsg(copied ? t('copied') : t('copy.error'));
+    say(copied ? t('copied') : t('copy.error'), !copied);
   });
-  el.screen.classList.add('has-canvas', 'has-video');
-}
+
+el.screen.classList.add('has-canvas', 'has-video');
 
 function selectBg(type) {
   BG.type = type;
