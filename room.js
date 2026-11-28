@@ -769,21 +769,42 @@ function drawRec() {
   });
 }
 async function startRec() {
+  if (recording) return;
+  if (!window.MediaRecorder) throw new Error('Meeting recording is not supported in this browser.');
+  if (!HTMLCanvasElement.prototype.captureStream) throw new Error('This browser cannot capture the meeting video. Try the latest Chrome or Edge.');
   recCanvas = document.createElement('canvas'); recCanvas.width = REC.w; recCanvas.height = REC.h;
   recCtx = recCanvas.getContext('2d', { alpha: false });
+  if (!recCtx) throw new Error('Could not create the meeting recording canvas.');
   const stream = recCanvas.captureStream(REC.fps);
-  recActx = new AudioContext(); await recActx.resume().catch(() => {});
-  recDest = recActx.createMediaStreamDestination(); syncRecAudio();
-  recDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
-  const mime = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
-  rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128000 });
-  recChunks = [];
-  rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
-  rec.onstop = finishRec;
-  recWorker = new Worker('timer-worker.js'); recWorker.onmessage = drawRec;
-  recWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / REC.fps) });
-  drawRec(); rec.start(1000);
-  recording = true; broadcastMsg('rec', { on: true }); updateRecBanner(); refreshControls();
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      recActx = new AudioContextClass();
+      await recActx.resume().catch(() => {});
+      recDest = recActx.createMediaStreamDestination(); syncRecAudio();
+      recDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+    }
+    const candidates = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
+    const mime = candidates.find((m) => MediaRecorder.isTypeSupported(m));
+    rec = new MediaRecorder(stream, {
+      ...(mime ? { mimeType: mime } : {}),
+      videoBitsPerSecond: 4e6, audioBitsPerSecond: 128000
+    });
+    recChunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+    rec.onerror = (e) => toast('Meeting recording error: ' + (e.error?.message || 'unknown error'));
+    rec.onstop = finishRec;
+    recWorker = new Worker('timer-worker.js'); recWorker.onmessage = drawRec;
+    recWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / REC.fps) });
+    drawRec(); rec.start(1000);
+    recording = true; broadcastMsg('rec', { on: true }); updateRecBanner(); refreshControls();
+  } catch (error) {
+    if (recWorker) { recWorker.postMessage({ cmd: 'stop' }); recWorker.terminate(); recWorker = null; }
+    if (recActx) { recActx.close().catch(() => {}); recActx = null; recDest = null; }
+    stream.getTracks().forEach((track) => track.stop());
+    rec = null;
+    throw error;
+  }
 }
 function stopRec() {
   if (!rec || rec.state === 'inactive') return;
@@ -802,7 +823,7 @@ function finishRec() {
   toast(t('room.rec.ready'));
   if (!inCall) showEnded();
 }
-$('recBtn').addEventListener('click', () => { if (recording) stopRec(); else startRec(); });
+$('recBtn').addEventListener('click', async () => { if (recording) stopRec(); else { try { await startRec(); } catch (error) { toast('Could not start meeting recording: ' + (error.message || error)); } } });
 
 // ---------- leaving ----------
 let endTime = 0;
