@@ -766,7 +766,12 @@ function setMode(meeting, cameraOnly = false) {
   if (cameraOnly) {
     el.camOptions.hidden = false; el.layout.value = 'camera';
     el.sysAudio.checked = false; el.mic.checked = true; el.micOptions.hidden = false;
+    // Start the live webcam preview as soon as Camera only is selected.
+    // getUserMedia() uses the computer's default connected camera and lets
+    // the browser show its normal permission prompt.
+    startCamTest();
   } else {
+    stopCamTest();
     syncCamUI();
   }
   M.panel.hidden = cameraOnly || (!meeting && !$('screenTranscriptOn').checked);
