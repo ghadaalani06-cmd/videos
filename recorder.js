@@ -401,6 +401,13 @@ async function finalize() {
   say(t('msg.finished', { time: fmtTime(elapsed()), size: fmtSize(blob.size) }));
 }
 
+const playRecordingBtn = $('playRecording');
+playRecordingBtn?.addEventListener('click', async () => {
+  if (!el.preview.src) return;
+  try { await el.preview.play(); }
+  catch (e) { say('Could not play this recording: ' + e.message, true); }
+});
+
 el.discard.addEventListener('click', () => {
   if (blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl = null;
@@ -428,7 +435,9 @@ function setUI(mode) {
   el.start.hidden = !idle;
   el.start.disabled = !idle;
   el.live.hidden = mode !== 'recording';
-  el.floatBtn.hidden = mode !== 'recording' || !window.documentPictureInPicture;
+  el.floatBtn.hidden = mode !== 'recording';
+  el.floatBtn.disabled = mode === 'recording' && !('documentPictureInPicture' in window);
+  el.floatBtn.title = ('documentPictureInPicture' in window) ? '' : 'Floating controls are not supported in this browser.';
   el.badge.hidden = mode !== 'recording';
   el.badge.classList.remove('paused'); el.badgeText.textContent = t('badge.rec');
   el.pause.textContent = t('pause');
