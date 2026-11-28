@@ -394,6 +394,10 @@ async function finalize() {
   el.preview.src = blobUrl;
   el.preview.muted = false;
   el.preview.controls = true;
+  // The stylesheet hides the preview until this class is applied.
+  // Without it, a completed recording exists but the player stays invisible.
+  el.preview.classList.add('visible');
+  el.preview.load();
   el.screen.classList.add('has-video');
   el.download.href = blobUrl;
   el.download.download = `recording-${stamp()}.${currentExt}`;
@@ -411,8 +415,10 @@ playRecordingBtn?.addEventListener('click', async () => {
 el.discard.addEventListener('click', () => {
   if (blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl = null;
+  el.preview.pause();
   el.preview.removeAttribute('src');
   el.preview.controls = false; el.preview.muted = true;
+  el.preview.classList.remove('visible');
   el.screen.classList.remove('has-video');
   el.time.textContent = '00:00:00'; el.size.textContent = '0 MB';
   setUI('idle'); say('');
