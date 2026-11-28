@@ -27,6 +27,19 @@ const ICONS = {
   leave: '<path d="M3 14c5-4 13-4 18 0l-2 3-4-2v-2c-2-1-4-1-6 0v2l-4 2z"/>',
 };
 const setIcon = (btn, key, label) => { btn.querySelector('svg').innerHTML = ICONS[key]; btn.querySelector('span').textContent = label; btn.setAttribute('aria-label', label); btn.title = label; };
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  }
+  const field = document.createElement('textarea');
+  field.value = text; field.setAttribute('readonly', '');
+  field.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0';
+  document.body.appendChild(field); field.select(); field.setSelectionRange(0, field.value.length);
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch (_) {}
+  field.remove();
+  return copied;
+}
 
 // ---------- state ----------
 let localStream = null, micOn = true, camOn = true, sharing = false, screenTrack = null;
@@ -528,13 +541,13 @@ async function stopShare() {
   applyMyTile(); refreshControls(); sendState();
 }
 $('copyLink').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(inviteLink()); toast(t('room.copied')); } catch (_) {}
+  const copied = await copyText(inviteLink());
+  toast(copied ? t('room.copied') : 'Could not copy automatically. Use Share meeting to share the link.');
 });
 async function shareUrl(url, title, fallbackMessage) {
   try {
     if (navigator.share) await navigator.share({ title, text: title, url });
-    else if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(url);
+    else if (await copyText(url)) {
       toast(t('room.copied'));
     } else {
       window.prompt(fallbackMessage, url);
@@ -707,7 +720,10 @@ function buildSrt() {
 const fileBase = () => 'meeting-' + roomId;
 $('dlMinutes').addEventListener('click', () => saveText(fileBase() + '-minutes.md', buildMinutes(), 'text/markdown'));
 $('dlSrt').addEventListener('click', () => saveText(fileBase() + '.srt', buildSrt(), 'application/x-subrip'));
-$('copyMinutes').addEventListener('click', async () => { try { await navigator.clipboard.writeText(buildMinutes()); toast(t('copied')); } catch (_) {} });
+$('copyMinutes').addEventListener('click', async () => {
+  const copied = await copyText(buildMinutes());
+  toast(copied ? t('copied') : 'Could not copy automatically. Please download the minutes instead.');
+});
 
 // ---------- recording the whole meeting (all faces + all voices) ----------
 const REC = { w: 1280, h: 720, fps: 25 };
