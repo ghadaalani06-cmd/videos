@@ -559,10 +559,6 @@ async function shareUrl(url, title, fallbackMessage) {
 $('shareMeeting').addEventListener('click', () => {
   if (roomId) shareUrl(inviteLink(), t('room.shareMeeting'), t('room.copied'));
 });
-$('shareMeetPage').addEventListener('click', () => {
-  const url = new URL('room.html', location.href).href;
-  shareUrl(url, t('room.shareMeetPage'), t('room.copied'));
-});
 function inviteLink() {
   const base = BASE ? BASE.replace(/\/+$/, '') + '/' : location.href;
   return new URL('room.html?r=' + roomId, base).href;
