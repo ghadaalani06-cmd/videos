@@ -62,7 +62,7 @@ function toast(text) {
 // ---------- lobby ----------
 async function checkServer() {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeout = controller ? setTimeout(() => controller.abort(), 25000) : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 90000) : null;
   try {
     const r = await fetch(api('/api/health'), {
       cache: 'no-store',
@@ -247,8 +247,10 @@ async function enterRoom(id) {
     await ensureCamera();
     refreshLobbyButtons();
   }
+  $('lobbyNote').textContent = 'Connecting to the meeting server. The first connection may take up to 90 seconds while the server wakes up.';
+  $('lobbyNote').hidden = false;
   if (!(await checkServer())) {
-    $('lobbyNote').textContent = 'The meeting server is not responding yet. Please try again in a moment.';
+    $('lobbyNote').textContent = 'Could not reach the meeting server after 90 seconds. Please try again; if this keeps happening, the meeting server may be offline.';
     $('lobbyNote').hidden = false;
     createButton.disabled = false;
     joinButton.disabled = false;
