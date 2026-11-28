@@ -162,6 +162,14 @@ el.start.addEventListener('click', startRecording);
 
 async function startRecording() {
   if (recording) return;
+  if (!window.MediaRecorder) {
+    say(t('msg.novideo'), true);
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    say('Camera and microphone capture are unavailable in this browser. Try a current browser over HTTPS.', true);
+    return;
+  }
   say('');
   el.start.disabled = true;
   try {
@@ -787,7 +795,7 @@ let lines = [], items = [], meetStart = 0, meetDurMs = 0;
 let sr = null, srWanted = false, interimEl = null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-function setMode(meeting, cameraOnly = false) {
+function setMode(meeting, cameraOnly = false, previewCamera = true) {
   mode.meeting = meeting;
   cameraOnlyMode = cameraOnly;
   document.body.classList.toggle('meeting-mode', meeting);
@@ -804,7 +812,7 @@ function setMode(meeting, cameraOnly = false) {
     // Start the live webcam preview as soon as Camera only is selected.
     // getUserMedia() uses the computer's default connected camera and lets
     // the browser show its normal permission prompt.
-    startCamTest();
+    if (previewCamera) startCamTest();
   } else {
     stopCamTest();
     syncCamUI();
@@ -824,6 +832,29 @@ function setMode(meeting, cameraOnly = false) {
 M.modeScreen.addEventListener('click', () => { if (!recording) setMode(false, false); });
 M.modeMeeting.addEventListener('click', () => { if (!recording) setMode(true, false); });
 M.modeCamera.addEventListener('click', () => { if (!recording) setMode(false, true); });
+ 
+// Adapt the default mode to browsers that cannot share their screen.
+// Camera recording remains available where getUserMedia and MediaRecorder exist.
+const canShareScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+const canUseCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+if (!canShareScreen) {
+  M.modeScreen.disabled = true;
+  M.modeMeeting.disabled = true;
+  setMode(false, true, false);
+  const notice = $('unsupported');
+  notice.textContent = canUseCamera && window.MediaRecorder
+    ? t('unsupported.cameraFallback')
+    : t('unsupported.capture');
+  notice.hidden = false;
+}
+if (!canUseCamera || !window.MediaRecorder) {
+  M.modeCamera.disabled = true;
+  if (!window.MediaRecorder) {
+    el.start.disabled = true;
+    say(t('msg.novideo'), true);
+  }
+}
+
 if (new URLSearchParams(location.search).get('mode') === 'meeting') setMode(true);
 
 // ---------- helpers ----------
