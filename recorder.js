@@ -299,7 +299,12 @@ async function buildStream() {
   const sysTracks = displayStream.getAudioTracks();
   const micTracks = micStream ? micStream.getAudioTracks() : [];
   let audioTracks = [];
-  if (sysTracks.length || micTracks.length) {
+  if (cameraOnly && !sysTracks.length) {
+    // Avoid an AudioContext on mobile camera-only sessions; pass the mic through directly.
+    audioTracks = micTracks;
+    mixedTrack = audioTracks[0] || null;
+    if (el.sysAudio.checked) say('System audio capture is not available in camera-only mode.');
+  } else if (sysTracks.length || micTracks.length) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('Audio recording is not supported in this browser.');
     audioCtx = new AudioContextClass();
