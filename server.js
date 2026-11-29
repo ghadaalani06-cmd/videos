@@ -101,7 +101,8 @@ const server = http.createServer((req, res) => {
       clearInterval(heartbeat);
       removePeer(peer);
     };
-    req.on('close', cleanup);
+    // The incoming GET request is complete as soon as headers arrive; use the
+    // response socket's close event to detect when the long-lived SSE client leaves.
     res.on('close', cleanup);
     return;
   }
