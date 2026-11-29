@@ -63,7 +63,8 @@ const server = http.createServer((req, res) => {
     return res.end('Bad Request');
   }
 
-  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  const route = decoded.replace(/\/+$/, '') || '/';
+  const relative = route === '/' || route === '/recorder' ? 'index.html' : route.replace(/^\/+/, '');
   const filePath = path.resolve(ROOT, relative);
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
