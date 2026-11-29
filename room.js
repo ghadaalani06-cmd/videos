@@ -29,7 +29,7 @@ let roomId = '', myId = '', myName = '', es = null, cfg = { iceServers: [{ urls:
 const peers = new Map();
 let joinTime = 0, inCall = false, myTile = null;
 let captionLines = [], items = [], seenNames = new Set();
-let recording = false, recBlobUrl = null;
+let recording = false, recBlobUrl = null, recBlob = null;
 
 const audioTrack = () => (localStream && localStream.getAudioTracks()[0]) || null;
 const cameraTrack = () => (localStream && localStream.getVideoTracks()[0]) || null;
@@ -558,6 +558,7 @@ function finishRec() {
   if (recWorker) { recWorker.postMessage({ cmd: 'stop' }); recWorker.terminate(); recWorker = null; }
   recNodes = []; if (recActx) { recActx.close().catch(() => {}); recActx = null; recDest = null; }
   const blob = new Blob(recChunks, { type: (rec.mimeType || 'video/webm').split(';')[0] });
+  recBlob = blob;
   recChunks = [];
   if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
   recBlobUrl = URL.createObjectURL(blob);
@@ -567,6 +568,22 @@ function finishRec() {
   toast(t('room.rec.ready'));
   if (!inCall) showEnded();
 }
+
+$('shareMeetingRecording')?.addEventListener('click', async () => {
+  if (!recBlob) { toast('No meeting recording is ready to share.'); return; }
+  const filename = $('recDownload').download || 'meeting-recording.webm';
+  try {
+    const file = new File([recBlob], filename, { type: recBlob.type || 'video/webm' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Meeting recording', text: 'Meeting recording' });
+      toast('Share sheet opened.');
+    } else {
+      toast('This browser cannot share video files directly. Use Download meeting recording instead.');
+      $('recDownload').click();
+    }
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not share recording: ' + e.message); }
+});
+
 $('recBtn').addEventListener('click', () => { if (recording) stopRec(); else startRec(); });
 
 // ---------- leaving ----------
