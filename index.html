@@ -173,8 +173,8 @@ $('exp').onclick=async()=>{if(!loaded||exporting)return;exporting=true;ev.pause(
 // MEETING ROOM
 const RTC={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},me=Math.random().toString(36).slice(2,9);let ws,pcs={},ls,rcode='',q=Promise.resolve();
 try{$('rn').value=localStorage.getItem('ss_name')||user;$('srv').value=localStorage.getItem('ss_srv')||''}catch(e){}
-if(!$('rn').value)$('rn').value=user;if(!$('srv').value&&/^(localhost|127\.)/.test(location.hostname))$('srv').value=location.host;
-const wsURL=s=>/^wss?:/.test(s)?s:(location.protocol=='https:'&&!/^(localhost|127\.)/.test(s)?'wss://':'ws://')+s;
+if(!$('rn').value)$('rn').value=user;if(!$('srv').value)$('srv').value=location.host;
+const wsURL=(value)=>{const raw=String(value||'').trim();if(!raw)throw new Error('Meeting server address is missing.');let normalized=raw;if(raw.startsWith('https://'))normalized='wss://'+raw.slice(8);else if(raw.startsWith('http://'))normalized='ws://'+raw.slice(7);else if(!raw.startsWith('wss://')&&!raw.startsWith('ws://'))normalized=(location.protocol==='https:'?'wss://':'ws://')+raw;const url=new URL(normalized);if(url.protocol!=='ws:'&&url.protocol!=='wss:')throw new Error('Use a WebSocket URL (wss:// or ws://).');if(location.protocol==='https:'&&url.protocol!=='wss:')throw new Error('Secure pages require a secure wss:// meeting server.');return url.href;};
 const rsend=m=>ws&&ws.readyState==1&&ws.send(JSON.stringify(m));
 const chatAdd=(n,t)=>{const d=document.createElement('div');d.textContent=(n?n+': ':'')+t;$('chat').appendChild(d);$('chat').scrollTop=1e9};
 const tile=(id,name)=>{let t=$('t-'+id);if(!t){t=document.createElement('div');t.id='t-'+id;t.className='card';t.innerHTML='<video autoplay playsinline></video><div class="stat"><span class="nm"></span> <span class="st"></span></div>';$('tiles').appendChild(t)}t.querySelector('.nm').textContent=name||id;return t};
@@ -185,6 +185,7 @@ function mk(id,name,init){const pc=new RTCPeerConnection(RTC);pcs[id]=pc;ls.getT
  pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed')toast((name||'A participant')+' lost connection (a firewall may need a TURN server).')};
  if(init)pc.onnegotiationneeded=async()=>{await pc.setLocalDescription(await pc.createOffer());rsend({to:id,type:'offer',d:pc.localDescription})};return pc}
 async function handle(m){
+ if(m.type=='error'){toast(m.message||'The meeting server rejected the request.');return}
  if(m.type=='peers')m.peers.forEach(p=>{tile(p.id,p.name);mk(p.id,p.name,true)});
  else if(m.type=='joined'){tile(m.id,m.name);chatAdd('',m.name+' joined');stat()}
  else if(m.type=='left'){if(pcs[m.id])pcs[m.id].close();delete pcs[m.id];const t=$('t-'+m.id);if(t)t.remove()}
@@ -194,14 +195,15 @@ async function handle(m){
  else if(m.type=='chat')chatAdd(m.name,m.text);
  else if(m.type=='status'){const t=$('t-'+m.from);if(t)t.querySelector('.st').textContent=(m.mic?'':'🔇 ')+(m.cam?'':'📷 off')}}
 async function startMeeting(code){
- const name=$('rn').value.trim(),srv=$('srv').value.trim();if(!name){toast('Enter your name first.');return}if(!code){toast('Enter a meeting code.');return}if(!srv){toast('Enter the meeting server address, or use localhost:8080.');return}
+ const name=$('rn').value.trim(),srv=$('srv').value.trim()||location.host;if(!name){toast('Enter your name first.');return}if(!code){toast('Enter a meeting code.');return}
  try{ls=await navigator.mediaDevices.getUserMedia({video:true,audio:isoC()})}catch(e){try{ls=await navigator.mediaDevices.getUserMedia({audio:isoC()});toast('No camera — joining with audio only.')}catch(e2){toast('Camera or microphone blocked. If this page is embedded, open it in its own tab.');return}}
  try{localStorage.setItem('ss_name',name);localStorage.setItem('ss_srv',srv)}catch(e){}
- try{ws=new WebSocket(wsURL(srv))}catch(e){toast('That server address is not valid.');ls.getTracks().forEach(t=>t.stop());return}
- ws.onerror=()=>{toast('Could not reach the meeting server. Is it running, and is this page allowed to connect to it?');if(!rcode){ls.getTracks().forEach(t=>t.stop())}};
- ws.onopen=()=>{rcode=code;rsend({type:'join',room:code,id:me,name});$('lobby').classList.add('hide');$('call').classList.remove('hide');$('rtitle').textContent='Meeting '+code;const v=tile('me',name+' (you)').querySelector('video');v.srcObject=ls;v.muted=true};
+ try{ws=new WebSocket(wsURL(srv))}catch(e){toast(e.message||'That server address is not valid.');ls.getTracks().forEach(t=>t.stop());return}
+ let connected=false;const connectTimer=setTimeout(()=>{if(!connected&&ws&&ws.readyState!==WebSocket.OPEN){toast('Meeting server did not respond. Check the Render service and its /api/health endpoint.');ws.close();ls.getTracks().forEach(t=>t.stop())}},15000);
+ ws.onerror=()=>{toast('Could not connect to '+ws.url+'. Check that the Render meeting service is live and supports WebSockets.');if(!rcode)ls.getTracks().forEach(t=>t.stop())};
+ ws.onopen=()=>{connected=true;clearTimeout(connectTimer);rcode=code;rsend({type:'join',room:code,id:me,name});$('lobby').classList.add('hide');$('call').classList.remove('hide');$('rtitle').textContent='Meeting '+code;const v=tile('me',name+' (you)').querySelector('video');v.srcObject=ls;v.muted=true};
  ws.onmessage=ev=>{q=q.then(()=>handle(JSON.parse(ev.data))).catch(()=>{})};
- ws.onclose=()=>{if(rcode)toast('Disconnected from the meeting server.')}}
+ ws.onclose=()=>{clearTimeout(connectTimer);if(rcode)toast('Disconnected from the meeting server.');if(!rcode&&ls)ls.getTracks().forEach(t=>t.stop())}}
 $('rsave').onclick=()=>{try{localStorage.setItem('ss_name',$('rn').value.trim());localStorage.setItem('ss_srv',$('srv').value.trim())}catch(e){}toast('Saved.')};
 $('rlocal').onclick=()=>$('srv').value='localhost:8080';
 $('rnew').onclick=()=>startMeeting(Math.random().toString(36).slice(2,8));
