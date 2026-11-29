@@ -355,7 +355,9 @@ $('shareBtn').addEventListener('click', async () => {
     sharing = true;
     await setOutgoingVideo(screenTrack);
     applyMyTile(); refreshControls(); sendState();
-  } catch (_) {}
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Screen sharing is not available in this browser. Your camera video can still be shared in the meeting.');
+  }
 });
 async function stopShare() {
   if (!sharing) return;
