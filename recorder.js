@@ -8,7 +8,7 @@ const el = {
   format: $('format'), countdown: $('countdown'),
   pickFile: $('pickFile'), diskGroup: $('diskGroup'),
   start: $('start'), live: $('live'), pause: $('pause'), stop: $('stop'),
-  result: $('result'), download: $('download'), discard: $('discard'), settings: $('settings'),
+  result: $('result'), download: $('download'), shareRecording: $('shareRecording'), discard: $('discard'), settings: $('settings'),
   camera: $('camera'), camOptions: $('camOptions'), layout: $('layout'), position: $('position'),
   shape: $('shape'), mirror: $('mirror'), canvas: $('composite'),
   posField: $('posField'), shapeField: $('shapeField'),
@@ -29,7 +29,7 @@ let displayStream = null, micStream = null, audioCtx = null, recorder = null;
 let chunks = [], bytes = 0, fileHandle = null, writable = null, writeChain = Promise.resolve();
 let startedAt = 0, pausedTotal = 0, pausedAt = 0, timer = null, blobUrl = null, currentExt = 'webm';
 let recording = false, paused = false;
-let cameraOnly = false;
+let cameraOnly = false, lastBlob = null;
 let camStream = null, camVideo = null, screenVideo = null, canvasStream = null, ctx2d = null;
 let compositing = false, timerWorker = null;
 
@@ -398,9 +398,30 @@ async function finalize() {
   say(t('msg.finished', { time: fmtTime(elapsed()), size: fmtSize(blob.size) }));
 }
 
+
+async function shareVideoFile(blob, filename, fallbackLink) {
+  if (!blob) { say('No video is ready to share yet.', true); return; }
+  try {
+    const file = new File([blob], filename || 'recording.webm', { type: blob.type || 'video/webm' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Video recording', text: 'Video recording' });
+      say('Share sheet opened.');
+    } else {
+      say('This browser cannot share video files directly. Use Download recording instead.');
+      if (fallbackLink) fallbackLink.click();
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') say('Could not share this video: ' + e.message, true);
+  }
+}
+el.shareRecording?.addEventListener('click', () => {
+  shareVideoFile(lastBlob, el.download.download || 'recording.webm', el.download);
+});
+
 el.discard.addEventListener('click', () => {
   if (blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl = null;
+  lastBlob = null;
   el.preview.removeAttribute('src');
   el.preview.controls = false; el.preview.muted = true;
   el.screen.classList.remove('has-video');
@@ -431,6 +452,7 @@ function setUI(mode) {
   el.badge.classList.remove('paused'); el.badgeText.textContent = t('badge.rec');
   el.pause.textContent = t('pause');
   el.result.hidden = mode !== 'done';
+  if (el.shareRecording) el.shareRecording.hidden = mode !== 'done';
   el.settings.querySelectorAll('input,select').forEach((i) => (i.disabled = !idle && !i.closest('#camOptions') && i.id !== 'speechLang' && i.id !== 'meetTitle' && !(compositing && i.closest('#bgOptions'))));
   bgSwatches.querySelectorAll('button').forEach((b) => (b.disabled = !idle && !compositing));
   el.pickFile.disabled = !idle;
