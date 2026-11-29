@@ -185,6 +185,7 @@ function mk(id,name,init){const pc=new RTCPeerConnection(RTC);pcs[id]=pc;ls.getT
  pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed')toast((name||'A participant')+' lost connection (a firewall may need a TURN server).')};
  if(init)pc.onnegotiationneeded=async()=>{await pc.setLocalDescription(await pc.createOffer());rsend({to:id,type:'offer',d:pc.localDescription})};return pc}
 async function handle(m){
+ if(m.type=='error'){toast(m.message||'The meeting server rejected the request.');return}
  if(m.type=='peers')m.peers.forEach(p=>{tile(p.id,p.name);mk(p.id,p.name,true)});
  else if(m.type=='joined'){tile(m.id,m.name);chatAdd('',m.name+' joined');stat()}
  else if(m.type=='left'){if(pcs[m.id])pcs[m.id].close();delete pcs[m.id];const t=$('t-'+m.id);if(t)t.remove()}
