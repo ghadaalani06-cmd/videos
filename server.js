@@ -53,6 +53,10 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
+  if (req.method === 'GET' && url.pathname === '/') {
+    return json(res, 200, { ok: true, service: 'screenstudio-meeting-signaling', health: '/api/health' });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/health') {
     return json(res, 200, { ok: true, service: 'screenstudio-meeting-signaling' });
   }
@@ -95,7 +99,7 @@ const server = http.createServer((req, res) => {
     }
 
     const heartbeat = setInterval(() => {
-      if (!res.destroyed && !res.writableEnded) res.write(': keep-alive\\n\\n');
+      if (!res.destroyed && !res.writableEnded) res.write(': keep-alive\n\n');
     }, 20000);
     const cleanup = () => {
       clearInterval(heartbeat);
