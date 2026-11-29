@@ -8,7 +8,7 @@ const el = {
   aspect: $('aspect'), zoom: $('zoom'), zoomLabel: $('zoomLabel'), panX: $('panX'), panY: $('panY'),
   addText: $('addText'), textList: $('textList'), res: $('res'), format: $('format'),
   exportBtn: $('exportBtn'), cancelBtn: $('cancelBtn'), progress: $('progress'), progBar: $('progBar'),
-  msg: $('msg'), result: $('result'), download: $('download'), settings: $('settings'),
+  msg: $('msg'), result: $('result'), download: $('download'), shareEdited: $('shareEdited'), settings: $('settings'),
 };
 const pctx = el.view.getContext('2d');
 
@@ -30,7 +30,7 @@ let segs = [], sel = 0, history = [];
 let overlays = [], nextId = 1;
 let exporting = false, cancelled = false;
 let actx = null, gainNode = null, exportDest = null, timerWorker = null;
-let outUrl = null, baseName = 'video';
+let outUrl = null, baseName = 'video', exportedBlob = null;
 
 const S = { speed: 1, volume: 1, aspect: 'orig', zoom: 1, panX: 0, panY: 0 };
 
@@ -434,6 +434,7 @@ async function startExport() {
   recorder.onstop = () => {
     if (cancelled) { say(t('ed.cancelled')); return; }
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    exportedBlob = blob;
     if (outUrl) URL.revokeObjectURL(outUrl);
     outUrl = URL.createObjectURL(blob);
     el.download.href = outUrl;
@@ -463,6 +464,23 @@ async function startExport() {
   };
   timerWorker.postMessage({ cmd: 'start', interval: 16 });
 }
+
+
+async function shareEditedVideo() {
+  if (!exportedBlob) { say('Export a video before sharing it.', true); return; }
+  const filename = el.download.download || `${baseName}-edited.webm`;
+  try {
+    const file = new File([exportedBlob], filename, { type: exportedBlob.type || 'video/webm' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Edited video', text: 'Edited video' });
+      say('Share sheet opened.');
+    } else {
+      say('This browser cannot share video files directly. Use Download video instead.');
+      el.download.click();
+    }
+  } catch (e) { if (e.name !== 'AbortError') say('Could not share this video: ' + e.message, true); }
+}
+el.shareEdited?.addEventListener('click', shareEditedVideo);
 
 function finishExport() {
   if (!exporting) return;
