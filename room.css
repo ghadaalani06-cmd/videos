@@ -134,3 +134,31 @@ body.in-call .call { margin-top: 8px; gap: 10px; }
 .chat-emojis .emoji-btn:hover { background: rgba(124,92,255,.2); }
 .chat-emojis .emoji-btn:active { transform: scale(.94); }
 @media (max-width: 380px) { .emoji-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .chat-emojis .emoji-btn { min-height: 36px; font-size: 1.1rem; } }
+
+
+/* Responsive layout corrections */
+.call-body { grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); }
+@media (max-width: 1100px) {
+  .call-body { grid-template-columns: minmax(0, 1fr); }
+  .side { width: 100%; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .grid { height: auto; min-height: 300px; max-height: 62vh; overflow-y: auto; align-content: start; }
+}
+@media (max-width: 700px) {
+  body { padding-inline: 12px; }
+  .top { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .topbar { grid-column: 1 / -1; grid-row: auto; flex-wrap: wrap; }
+  .call-top > * { min-width: 0; }
+  .code { max-width: 100%; overflow-wrap: anywhere; }
+  .call-body { min-width: 0; }
+  .side { border-radius: 12px; }
+  .tabs button { min-width: 0; padding-inline: 5px; font-size: .88rem; }
+  .tabpanel { min-width: 0; overflow-wrap: anywhere; }
+  .tabpanel .transcript { height: min(38dvh, 300px); }
+  .controls { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .topbar .nav { flex: 1 1 auto; text-align: center; }
+  .tabs button { font-size: .8rem; }
+}
