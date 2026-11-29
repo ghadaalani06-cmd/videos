@@ -1,13 +1,8 @@
 // Meeting rooms: video calls between people (WebRTC), chat, shared live captions, recording and minutes.
 const $ = (id) => document.getElementById(id);
 const IS_EXT = location.protocol === 'chrome-extension:';
-const DEFAULT_SERVER_URL = 'https://videos-bwct.onrender.com';
-let BASE = DEFAULT_SERVER_URL;
-// Keep both historical keys in sync, but always use the configured server URL.
-try {
-  localStorage.setItem('serverUrl', DEFAULT_SERVER_URL);
-  localStorage.setItem('meetingServerUrl', DEFAULT_SERVER_URL);
-} catch (_) {}
+let BASE = '';
+try { BASE = localStorage.getItem('serverUrl') || ''; } catch (_) {}
 const api = (p) => BASE.replace(/\/+$/, '') + p;
 const pad = (n) => String(n).padStart(2, '0');
 const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`; };
@@ -27,19 +22,6 @@ const ICONS = {
   leave: '<path d="M3 14c5-4 13-4 18 0l-2 3-4-2v-2c-2-1-4-1-6 0v2l-4 2z"/>',
 };
 const setIcon = (btn, key, label) => { btn.querySelector('svg').innerHTML = ICONS[key]; btn.querySelector('span').textContent = label; btn.setAttribute('aria-label', label); btn.title = label; };
-async function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
-  }
-  const field = document.createElement('textarea');
-  field.value = text; field.setAttribute('readonly', '');
-  field.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0';
-  document.body.appendChild(field); field.select(); field.setSelectionRange(0, field.value.length);
-  let copied = false;
-  try { copied = document.execCommand('copy'); } catch (_) {}
-  field.remove();
-  return copied;
-}
 
 // ---------- state ----------
 let localStream = null, micOn = true, camOn = true, sharing = false, screenTrack = null;
@@ -61,136 +43,45 @@ function toast(text) {
 
 // ---------- lobby ----------
 async function checkServer() {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeout = controller ? setTimeout(() => controller.abort(), 90000) : null;
-  try {
-    const r = await fetch(api('/api/health'), {
-      cache: 'no-store',
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-    return r.ok;
-  } catch (_) {
-    return false;
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
+  try { const r = await fetch(api('/api/health'), { cache: 'no-store' }); return r.ok; } catch (_) { return false; }
 }
 async function initLobby() {
   try { $('userName').value = localStorage.getItem('userName') || ''; } catch (_) {}
-  // The server is preconfigured for desktop and mobile; no manual URL entry is needed.
-  $('serverBox').hidden = true;
+  $('serverUrl').value = BASE;
+  const ok = (IS_EXT && !BASE) ? false : await checkServer();
+  if (!ok) {
+    $('serverBox').hidden = false;
+    if (BASE) { $('serverNote').textContent = t('room.server.bad'); $('serverNote').hidden = false; }
+  }
   const r = new URLSearchParams(location.search).get('r');
   if (r) { $('joinRow').hidden = true; $('newMeeting').textContent = t('room.joinas'); }
   await startLobbyMedia();
   refreshLobbyButtons();
 }
-// Server URL is fixed in DEFAULT_SERVER_URL; manual server editing is disabled.
+$('useLocal').addEventListener('click', () => { $('serverUrl').value = 'http://localhost:8080'; $('saveServer').click(); });
+$('saveServer').addEventListener('click', async () => {
+  let v = $('serverUrl').value.trim().replace(/\/+$/, '');
+  if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+  BASE = v;
+  try { localStorage.setItem('serverUrl', v); } catch (_) {}
+  const ok = await checkServer();
+  $('serverNote').hidden = ok;
+  if (!ok) $('serverNote').textContent = t('room.server.bad');
+  else $('serverBox').hidden = true;
+});
 
-function mediaErrorMessage(error) {
-  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return 'Camera access requires a secure HTTPS page. Open the meeting link directly in Chrome or Safari, not inside another app.';
-  }
-  if (error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')) {
-    return 'Camera permission is blocked. In iPhone Settings > Safari > Camera, allow access, then reload this page.';
-  }
-  if (error && (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError')) {
-    return 'No available camera was found on this device.';
-  }
-  if (error && (error.name === 'NotReadableError' || error.name === 'TrackStartError')) {
-    return 'The camera may be in use by another app. Close other camera apps and try again.';
-  }
-  return 'Could not start the camera. Check Safari camera permission and try again.';
-}
-async function ensureCamera() {
-  if (cameraTrack()) {
-    cameraTrack().enabled = camOn;
-    return true;
-  }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    $('lobbyNote').textContent = mediaErrorMessage();
-    $('lobbyNote').hidden = false;
-    return false;
-  }
-  try {
-    // Request video from the button's user gesture; this is important on iOS Safari.
-    let videoStream;
-    try {
-      videoStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-      });
-    } catch (firstError) {
-      // Some mobile browsers reject ideal/facingMode constraints; retry with the
-      // simplest camera request before reporting a permission/device error.
-      videoStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
-    }
-    if (!localStream) localStream = new MediaStream();
-    videoStream.getVideoTracks().forEach((track) => {
-      track.enabled = camOn;
-      localStream.addTrack(track);
-    });
-    $('lobbyVideo').srcObject = localStream;
-    $('lobbyVideo').muted = true;
-    $('lobbyVideo').playsInline = true;
-    $('lobbyVideo').play().catch(() => {});
-    if (inCall) {
-      const track = cameraTrack();
-      await setOutgoingVideo(camOn ? track : null);
-      applyMyTile();
-      sendState();
-      refreshControls();
-    }
-    $('lobbyNote').hidden = true;
-    return true;
-  } catch (error) {
-    $('lobbyNote').textContent = mediaErrorMessage(error);
-    $('lobbyNote').hidden = false;
-    return false;
-  }
-}
 async function startLobbyMedia() {
-  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    $('lobbyNote').textContent = mediaErrorMessage();
-    $('lobbyNote').hidden = false;
-    refreshLobbyButtons();
-    return;
+  const attempts = [
+    { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } },
+    { audio: true }, { video: true },
+  ];
+  for (const c of attempts) {
+    try { localStream = await navigator.mediaDevices.getUserMedia(c); break; } catch (_) {}
   }
-  // Ask for audio and video together first, then request each independently so a
-  // denied/missing camera does not prevent the microphone from working (or vice versa).
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { ideal: 'user' } }
-    });
-  } catch (_) {
-    try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (_) {}
-    try {
-      let videoStream;
-      try {
-        videoStream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } }
-        });
-      } catch (_) {
-        // Let Android Chrome select any available camera if the preferred
-        // front-camera constraints are not supported by the device.
-        videoStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
-      }
-      if (!localStream) localStream = new MediaStream();
-      videoStream.getVideoTracks().forEach((track) => localStream.addTrack(track));
-    } catch (error) {
-      $('lobbyNote').textContent = mediaErrorMessage(error);
-      $('lobbyNote').hidden = false;
-    }
-  }
-  if (localStream) {
-    $('lobbyVideo').srcObject = localStream;
-    $('lobbyVideo').muted = true;
-    $('lobbyVideo').playsInline = true;
-    $('lobbyVideo').play().catch(() => {});
-  }
+  if (!localStream) { $('lobbyNote').textContent = t('room.noperm'); $('lobbyNote').hidden = false; }
+  else if (!cameraTrack() || !audioTrack()) { $('lobbyNote').textContent = t('room.noperm'); $('lobbyNote').hidden = false; }
+  $('lobbyVideo').srcObject = localStream;
   $('lobbyAvatar').querySelector('span').textContent = initials($('userName').value);
-  refreshLobbyButtons();
 }
 function refreshLobbyButtons() {
   setIcon($('lobbyMic'), micOn && audioTrack() ? 'mic' : 'micOff', t(micOn ? 'room.mic.on' : 'room.mic.off'));
@@ -200,18 +91,7 @@ function refreshLobbyButtons() {
   $('lobbyVideo').parentElement.classList.toggle('off', !camOn || !cameraTrack());
 }
 $('lobbyMic').addEventListener('click', () => { micOn = !micOn; if (audioTrack()) audioTrack().enabled = micOn; refreshLobbyButtons(); });
-$('lobbyCam').addEventListener('click', async () => {
-  if (!cameraTrack()) {
-    camOn = true;
-    const ok = await ensureCamera();
-    refreshLobbyButtons();
-    if (!ok) return;
-  } else {
-    camOn = !camOn;
-    cameraTrack().enabled = camOn;
-  }
-  refreshLobbyButtons();
-});
+$('lobbyCam').addEventListener('click', () => { camOn = !camOn; if (cameraTrack()) cameraTrack().enabled = camOn; refreshLobbyButtons(); });
 $('userName').addEventListener('input', () => { $('lobbyAvatar').querySelector('span').textContent = initials($('userName').value); });
 
 function parseCode(v) {
@@ -234,51 +114,15 @@ const sendTo = (to, type, payload) => post({ to, type, payload });
 const broadcastMsg = (type, payload) => post({ type, payload });
 
 async function enterRoom(id) {
-  const createButton = $('newMeeting');
-  const joinButton = $('joinBtn');
-  createButton.disabled = true;
-  joinButton.disabled = true;
   myName = ($('userName').value || '').trim() || 'Guest';
   try { localStorage.setItem('userName', myName); } catch (_) {}
-  $('lobbyNote').hidden = true;
-  // iOS Safari is more reliable when camera permission is requested directly
-  // from the user's Start/Join button gesture, rather than only on page load.
-  if (!cameraTrack()) {
-    await ensureCamera();
-    refreshLobbyButtons();
-  }
-  $('lobbyNote').textContent = 'Connecting to the meeting server. The first connection may take up to 90 seconds while the server wakes up.';
-  $('lobbyNote').hidden = false;
-  if (!(await checkServer())) {
-    $('lobbyNote').textContent = 'Could not reach the meeting server after 90 seconds. Please try again; if this keeps happening, the meeting server may be offline.';
-    $('lobbyNote').hidden = false;
-    createButton.disabled = false;
-    joinButton.disabled = false;
-    return;
-  }
-  try {
-    const configResponse = await fetch(api('/api/config'), { cache: 'no-store' });
-    if (configResponse.ok) {
-      const c = await configResponse.json();
-      if (c.iceServers) cfg = c;
-    }
-  } catch (_) {}
+  if (!(await checkServer())) { $('serverBox').hidden = false; $('serverNote').textContent = t('room.server.bad'); $('serverNote').hidden = false; return; }
+  try { const c = await (await fetch(api('/api/config'))).json(); if (c.iceServers) cfg = c; } catch (_) {}
   roomId = id; myId = rand(12); joinTime = Date.now(); captionLines = []; items = []; seenNames = new Set([myName]);
   $('lobbyVideo').srcObject = null;
-  try {
-    es = new EventSource(api(`/api/events?room=${encodeURIComponent(id)}&peer=${myId}&name=${encodeURIComponent(myName)}`));
-  } catch (error) {
-    $('lobbyNote').textContent = 'Your browser could not open the meeting connection. Please update Safari and try again.';
-    $('lobbyNote').hidden = false;
-    createButton.disabled = false;
-    joinButton.disabled = false;
-    return;
-  }
+  es = new EventSource(api(`/api/events?room=${encodeURIComponent(id)}&peer=${myId}&name=${encodeURIComponent(myName)}`));
   es.addEventListener('welcome', (e) => {
     const { peers: existing } = JSON.parse(e.data);
-    createButton.disabled = false;
-    joinButton.disabled = false;
-    $('lobbyNote').hidden = true;
     if (!inCall) showCall();
     for (const p of existing) { if (!peers.has(p.id)) { const peer = addPeer(p.id, p.name); initiate(peer); } }
     sendState();
@@ -292,18 +136,7 @@ async function enterRoom(id) {
   es.addEventListener('peer-left', (e) => { const p = peers.get(JSON.parse(e.data).id); if (p) toast(t('room.left', { name: p.name })); removePeer(JSON.parse(e.data).id); updateRecBanner(); });
   es.addEventListener('msg', (e) => handleMsg(JSON.parse(e.data)));
   es.addEventListener('full', () => { es.close(); toast(t('room.full')); });
-  es.onerror = () => {
-    if (es && es.readyState === 2) {
-      if (inCall) toast(t('room.lost'));
-      else {
-        $('lobbyNote').textContent = 'Could not connect to the meeting server. Please try again.';
-        $('lobbyNote').hidden = false;
-        createButton.disabled = false;
-        joinButton.disabled = false;
-        es.close();
-      }
-    }
-  };
+  es.onerror = () => { if (es && es.readyState === 2 && inCall) toast(t('room.lost')); };
 }
 
 // ---------- tiles and peers ----------
@@ -327,7 +160,6 @@ function addPeer(id, name) {
   p.tile = makeTile(id, name, p.stream, false);
   p.tile.el.classList.add('off');
   peers.set(id, p); seenNames.add(name);
-  refreshChatRecipients();
   layoutGrid(); updateCount();
   return p;
 }
@@ -335,7 +167,6 @@ function removePeer(id) {
   const p = peers.get(id); if (!p) return;
   try { p.pc && p.pc.close(); } catch (_) {}
   p.tile.el.remove(); peers.delete(id);
-  refreshChatRecipients();
   layoutGrid(); updateCount(); syncRecAudio();
 }
 let pinnedId = null;
@@ -460,7 +291,7 @@ function handleMsg({ from, type, payload }) {
   if (type === 'signal') { handleSignal(from, payload); return; }
   if (!p) return;
   if (type === 'state') { p.state = payload; applyTileState(p); }
-  else if (type === 'chat') addChat(p.name, payload.text, payload.ts, false, !!payload.private);
+  else if (type === 'chat') addChat(p.name, payload.text, payload.ts, false);
   else if (type === 'caption') addCaption({ name: p.name, ts: payload.ts, text: payload.text });
   else if (type === 'rec') { p.recording = !!payload.on; updateRecBanner(); }
 }
@@ -507,16 +338,8 @@ $('micBtn').addEventListener('click', () => {
   applyMyTile(); refreshControls(); sendState();
   if (!micOn) pauseSR(); else if (srWanted) launchSR();
 });
-$('camBtn').addEventListener('click', async () => {
-  if (!cameraTrack()) {
-    camOn = true;
-    const ok = await ensureCamera();
-    if (!ok) { toast($('lobbyNote').textContent); return; }
-  } else {
-    camOn = !camOn;
-    cameraTrack().enabled = camOn;
-    await setOutgoingVideo(camOn ? cameraTrack() : null);
-  }
+$('camBtn').addEventListener('click', () => {
+  camOn = !camOn; if (cameraTrack()) cameraTrack().enabled = camOn;
   applyMyTile(); refreshControls(); sendState();
 });
 $('panelBtn').addEventListener('click', () => { $('call').classList.toggle('no-side'); refreshControls(); layoutGrid(); });
@@ -543,23 +366,7 @@ async function stopShare() {
   applyMyTile(); refreshControls(); sendState();
 }
 $('copyLink').addEventListener('click', async () => {
-  const copied = await copyText(inviteLink());
-  toast(copied ? t('room.copied') : 'Could not copy automatically. Use Share meeting to share the link.');
-});
-async function shareUrl(url, title, fallbackMessage) {
-  try {
-    if (navigator.share) await navigator.share({ title, text: title, url });
-    else if (await copyText(url)) {
-      toast(t('room.copied'));
-    } else {
-      window.prompt(fallbackMessage, url);
-    }
-  } catch (error) {
-    if (error && error.name !== 'AbortError') toast(fallbackMessage);
-  }
-}
-$('shareMeeting').addEventListener('click', () => {
-  if (roomId) shareUrl(inviteLink(), t('room.shareMeeting'), t('room.copied'));
+  try { await navigator.clipboard.writeText(inviteLink()); toast(t('room.copied')); } catch (_) {}
 });
 function inviteLink() {
   const base = BASE ? BASE.replace(/\/+$/, '') + '/' : location.href;
@@ -577,57 +384,20 @@ Object.keys(TABS).forEach((k) => $('tab' + k).addEventListener('click', () => {
 }));
 
 // ---------- chat ----------
-function refreshChatRecipients() {
-  const select = $('chatRecipient');
-  if (!select) return;
-  const selected = select.value || 'all';
-  select.innerHTML = '';
-  const everyone = document.createElement('option');
-  everyone.value = 'all'; everyone.textContent = t('room.chat.everyone');
-  select.appendChild(everyone);
-  for (const [id, peer] of peers) {
-    const option = document.createElement('option');
-    option.value = id; option.textContent = peer.name;
-    select.appendChild(option);
-  }
-  select.value = peers.has(selected) ? selected : 'all';
-  select.disabled = peers.size === 0;
-  select.title = peers.size ? '' : t('room.chat.waiting');
-}
-function addChat(name, text, ts, mine, privateChat = false, recipientName = '') {
+function addChat(name, text, ts, mine) {
   const m = document.createElement('div'); m.className = 'msg' + (mine ? ' me' : '');
   const who = document.createElement('span'); who.className = 'who';
-  const privateLabel = privateChat ? (mine ? t('room.chat.privateTo', { name: recipientName }) : t('room.chat.private')) + ' · ' : '';
-  who.textContent = privateLabel + name + ' · ' + new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  who.textContent = `${name} · ${new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   const p = document.createElement('p'); p.dir = 'auto'; p.textContent = text;
   m.append(who, p); $('chatLog').appendChild(m); $('chatLog').scrollTop = $('chatLog').scrollHeight;
 }
 function sendChat() {
   const text = $('chatText').value.trim(); if (!text) return;
   const ts = Date.now(); $('chatText').value = '';
-  const recipient = $('chatRecipient').value;
-  if (recipient === 'all') {
-    addChat(myName, text, ts, true);
-    broadcastMsg('chat', { text, ts });
-  } else {
-    const peer = peers.get(recipient);
-    if (!peer) { refreshChatRecipients(); toast(t('room.chat.waiting')); return; }
-    addChat(myName, text, ts, true, true, peer.name);
-    sendTo(recipient, 'chat', { text, ts, private: true });
-  }
+  addChat(myName, text, ts, true); broadcastMsg('chat', { text, ts });
 }
 $('chatSend').addEventListener('click', sendChat);
 $('chatText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
-document.querySelectorAll('.emoji-btn').forEach((button) => button.addEventListener('click', () => {
-  const input = $('chatText'), emoji = button.dataset.emoji;
-  const start = input.selectionStart == null ? input.value.length : input.selectionStart;
-  const end = input.selectionEnd == null ? input.value.length : input.selectionEnd;
-  input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
-  input.focus();
-  const cursor = start + emoji.length;
-  input.setSelectionRange(cursor, cursor);
-}));
-refreshChatRecipients();
 
 // ---------- live captions (each person transcribes their own voice and shares it) ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -718,10 +488,7 @@ function buildSrt() {
 const fileBase = () => 'meeting-' + roomId;
 $('dlMinutes').addEventListener('click', () => saveText(fileBase() + '-minutes.md', buildMinutes(), 'text/markdown'));
 $('dlSrt').addEventListener('click', () => saveText(fileBase() + '.srt', buildSrt(), 'application/x-subrip'));
-$('copyMinutes').addEventListener('click', async () => {
-  const copied = await copyText(buildMinutes());
-  toast(copied ? t('copied') : 'Could not copy automatically. Please download the minutes instead.');
-});
+$('copyMinutes').addEventListener('click', async () => { try { await navigator.clipboard.writeText(buildMinutes()); toast(t('copied')); } catch (_) {} });
 
 // ---------- recording the whole meeting (all faces + all voices) ----------
 const REC = { w: 1280, h: 720, fps: 25 };
@@ -767,42 +534,21 @@ function drawRec() {
   });
 }
 async function startRec() {
-  if (recording) return;
-  if (!window.MediaRecorder) throw new Error('Meeting recording is not supported in this browser.');
-  if (!HTMLCanvasElement.prototype.captureStream) throw new Error('This browser cannot capture the meeting video. Try the latest Chrome or Edge.');
   recCanvas = document.createElement('canvas'); recCanvas.width = REC.w; recCanvas.height = REC.h;
   recCtx = recCanvas.getContext('2d', { alpha: false });
-  if (!recCtx) throw new Error('Could not create the meeting recording canvas.');
   const stream = recCanvas.captureStream(REC.fps);
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      recActx = new AudioContextClass();
-      await recActx.resume().catch(() => {});
-      recDest = recActx.createMediaStreamDestination(); syncRecAudio();
-      recDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
-    }
-    const candidates = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
-    const mime = candidates.find((m) => MediaRecorder.isTypeSupported(m));
-    rec = new MediaRecorder(stream, {
-      ...(mime ? { mimeType: mime } : {}),
-      videoBitsPerSecond: 4e6, audioBitsPerSecond: 128000
-    });
-    recChunks = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
-    rec.onerror = (e) => toast('Meeting recording error: ' + (e.error?.message || 'unknown error'));
-    rec.onstop = finishRec;
-    recWorker = new Worker('timer-worker.js'); recWorker.onmessage = drawRec;
-    recWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / REC.fps) });
-    drawRec(); rec.start(1000);
-    recording = true; broadcastMsg('rec', { on: true }); updateRecBanner(); refreshControls();
-  } catch (error) {
-    if (recWorker) { recWorker.postMessage({ cmd: 'stop' }); recWorker.terminate(); recWorker = null; }
-    if (recActx) { recActx.close().catch(() => {}); recActx = null; recDest = null; }
-    stream.getTracks().forEach((track) => track.stop());
-    rec = null;
-    throw error;
-  }
+  recActx = new AudioContext(); await recActx.resume().catch(() => {});
+  recDest = recActx.createMediaStreamDestination(); syncRecAudio();
+  recDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+  const mime = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
+  rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128000 });
+  recChunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = finishRec;
+  recWorker = new Worker('timer-worker.js'); recWorker.onmessage = drawRec;
+  recWorker.postMessage({ cmd: 'start', interval: Math.round(1000 / REC.fps) });
+  drawRec(); rec.start(1000);
+  recording = true; broadcastMsg('rec', { on: true }); updateRecBanner(); refreshControls();
 }
 function stopRec() {
   if (!rec || rec.state === 'inactive') return;
@@ -817,11 +563,11 @@ function finishRec() {
   recBlobUrl = URL.createObjectURL(blob);
   $('recDownload').href = recBlobUrl;
   $('recDownload').download = fileBase() + '.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
-  $('recResult').hidden = false; addVideoShareButton($('recResult'), $('recDownload'));
+  $('recResult').hidden = false;
   toast(t('room.rec.ready'));
   if (!inCall) showEnded();
 }
-$('recBtn').addEventListener('click', async () => { if (recording) stopRec(); else { try { await startRec(); } catch (error) { toast('Could not start meeting recording: ' + (error.message || error)); } } });
+$('recBtn').addEventListener('click', () => { if (recording) stopRec(); else startRec(); });
 
 // ---------- leaving ----------
 let endTime = 0;
@@ -856,17 +602,3 @@ document.addEventListener('langchange', () => {
 });
 
 initLobby();
-
-// Share the generated video file through the device's native share sheet when supported.
-function addVideoShareButton(container, downloadLink) {
-  if (container.querySelector('.video-share-btn')) return;
-  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'secondary video-share-btn'; btn.textContent = 'Share video';
-  btn.addEventListener('click', async () => {
-    try {
-      const response = await fetch(downloadLink.href); const blob = await response.blob();
-      const file = new File([blob], downloadLink.download || 'ScreenStudio-video.' + (blob.type.includes('mp4') ? 'mp4' : 'webm'), { type: blob.type || 'video/webm' });
-      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) await navigator.share({ files: [file], title: 'ScreenStudio video' });
-      else { downloadLink.click(); alert('Video sharing is not supported here. The video was downloaded so you can attach it in another app.'); }
-    } catch (err) { if (err.name !== 'AbortError') alert('Could not share this video. Try downloading it first.'); }
-  }); container.appendChild(btn);
-}

@@ -1,153 +1,111 @@
-// ScreenStudio meeting signaling server.
-// The browser client in room.js uses HTTP + Server-Sent Events (SSE), not WebSockets.
-// Media travels peer-to-peer with WebRTC; this server relays signaling, captions and chat.
+// Meeting server: serves the web app AND helps people find each other (WebRTC signaling).
+// No dependencies. Run:  node server.js   (PORT and ICE_SERVERS are optional environment variables)
+// Video and audio travel directly between participants. This server only relays small messages:
+// connection setup, chat, live captions and mic/camera status. Nothing is stored.
 const http = require('http');
-const { URL } = require('url');
+const fs = require('fs');
+const path = require('path');
 
-const PORT = Number(process.env.PORT || 8080);
-const rooms = new Map();
+const PORT = process.env.PORT || 8080;
+const ROOT = __dirname;
+const MAX_PEOPLE = 50;
+let ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+try { if (process.env.ICE_SERVERS) ICE = JSON.parse(process.env.ICE_SERVERS); } catch (e) { console.error('ICE_SERVERS is not valid JSON, using default'); }
 
-function sendEvent(peer, event, data) {
-  if (!peer || peer.res.destroyed || peer.res.writableEnded) return;
-  peer.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+const rooms = new Map(); // roomId -> Map(peerId -> { res, name })
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8',
+};
+const PRIVATE = new Set(['server.js', 'package.json', 'Dockerfile']);
+const ROOM_RE = /^[a-z0-9-]{4,48}$/;
+const PEER_RE = /^[a-z0-9]{6,32}$/;
+
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
-
-function json(res, status, data) {
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+function json(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(obj));
+}
+function sse(res, event, data) {
+  res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n');
+}
+function broadcast(room, exceptId, event, data) {
+  for (const [id, p] of room) if (id !== exceptId) sse(p.res, event, data);
+}
+function readBody(req, limit = 65536) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
   });
-  res.end(JSON.stringify(data));
 }
 
-function getRoom(roomId) {
-  let room = rooms.get(roomId);
-  if (!room) {
-    room = new Map();
-    rooms.set(roomId, room);
-  }
-  return room;
-}
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://localhost');
+  cors(res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
-function removePeer(peer) {
-  if (!peer || !peer.room) return;
-  const room = rooms.get(peer.room);
-  if (!room || room.get(peer.id) !== peer) return;
-  room.delete(peer.id);
-  for (const other of room.values()) sendEvent(other, 'peer-left', { id: peer.id });
-  if (room.size === 0) rooms.delete(peer.room);
-}
+  if (u.pathname === '/api/health') return json(res, 200, { ok: true });
+  if (u.pathname === '/api/config') return json(res, 200, { iceServers: ICE, maxPeople: MAX_PEOPLE });
 
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    });
-    return res.end();
-  }
-
-  if (req.method === 'GET' && url.pathname === '/') {
-    return json(res, 200, { ok: true, service: 'screenstudio-meeting-signaling', health: '/api/health' });
-  }
-
-  if (req.method === 'GET' && url.pathname === '/api/health') {
-    return json(res, 200, { ok: true, service: 'screenstudio-meeting-signaling' });
-  }
-
-  if (req.method === 'GET' && url.pathname === '/api/config') {
-    return json(res, 200, {
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-    });
-  }
-
-  if (req.method === 'GET' && url.pathname === '/api/events') {
-    const roomId = (url.searchParams.get('room') || '').trim();
-    const peerId = (url.searchParams.get('peer') || '').trim();
-    const name = (url.searchParams.get('name') || 'Guest').trim().slice(0, 40) || 'Guest';
-    if (!roomId || !peerId) return json(res, 400, { error: 'room and peer are required' });
-
-    const room = getRoom(roomId);
-    const previous = room.get(peerId);
-    if (previous) {
-      room.delete(peerId);
-      try { previous.res.end(); } catch (_) {}
-    }
-
+  if (u.pathname === '/api/events' && req.method === 'GET') {
+    const roomId = (u.searchParams.get('room') || '').toLowerCase();
+    const peerId = (u.searchParams.get('peer') || '').toLowerCase();
+    const name = (u.searchParams.get('name') || 'Guest').slice(0, 40);
+    if (!ROOM_RE.test(roomId) || !PEER_RE.test(peerId)) return json(res, 400, { error: 'bad request' });
     res.writeHead(200, {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': '*',
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
+      'Connection': 'keep-alive', 'X-Accel-Buffering': 'no',
     });
-    if (typeof res.flushHeaders === 'function') res.flushHeaders();
-
-    const peer = { id: peerId, name, room: roomId, res };
-    const existingPeers = [...room.values()].map((p) => ({ id: p.id, name: p.name }));
-    room.set(peerId, peer);
-    sendEvent(peer, 'welcome', { peers: existingPeers });
-    for (const other of existingPeers) {
-      const connected = room.get(other.id);
-      if (connected) sendEvent(connected, 'peer-joined', { id: peerId, name });
-    }
-
-    const heartbeat = setInterval(() => {
-      if (!res.destroyed && !res.writableEnded) res.write(': keep-alive\n\n');
-    }, 20000);
-    const cleanup = () => {
-      clearInterval(heartbeat);
-      removePeer(peer);
-    };
-    // The incoming GET request is complete as soon as headers arrive; use the
-    // response socket's close event to detect when the long-lived SSE client leaves.
-    res.on('close', cleanup);
-    return;
-  }
-
-  if (req.method === 'POST' && url.pathname === '/api/send') {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 1024 * 1024) req.destroy();
-    });
-    req.on('end', () => {
-      let message;
-      try { message = JSON.parse(body); } catch (_) {
-        return json(res, 400, { error: 'Invalid JSON body' });
+    res.write(': connected\n\n');
+    let room = rooms.get(roomId);
+    if (!room) { room = new Map(); rooms.set(roomId, room); }
+    if (room.size >= MAX_PEOPLE && !room.has(peerId)) { sse(res, 'full', {}); return res.end(); }
+    const others = [...room.entries()].map(([id, p]) => ({ id, name: p.name }));
+    room.set(peerId, { res, name });
+    sse(res, 'welcome', { id: peerId, peers: others });
+    broadcast(room, peerId, 'peer-joined', { id: peerId, name });
+    const hb = setInterval(() => { try { res.write(': hb\n\n'); } catch (_) {} }, 20000);
+    req.on('close', () => {
+      clearInterval(hb);
+      const cur = rooms.get(roomId);
+      if (cur && cur.get(peerId) && cur.get(peerId).res === res) {
+        cur.delete(peerId);
+        broadcast(cur, peerId, 'peer-left', { id: peerId });
+        if (!cur.size) rooms.delete(roomId);
       }
-      const room = rooms.get(String(message.room || ''));
-      const from = String(message.from || '');
-      if (!room || !room.has(from)) return json(res, 404, { error: 'Meeting participant not found' });
-
-      const outgoing = {
-        from,
-        type: String(message.type || ''),
-        payload: message.payload == null ? {} : message.payload,
-      };
-      const targetId = message.to == null ? '' : String(message.to);
-      if (targetId) {
-        const target = room.get(targetId);
-        if (target) sendEvent(target, 'msg', outgoing);
-      } else {
-        for (const peer of room.values()) {
-          if (peer.id !== from) sendEvent(peer, 'msg', outgoing);
-        }
-      }
-      return json(res, 200, { ok: true });
     });
     return;
   }
 
-  return json(res, 404, { error: 'Not found' });
+  if (u.pathname === '/api/send' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const room = rooms.get(String(body.room || '').toLowerCase());
+      if (!room || !room.has(body.from)) return json(res, 404, { error: 'not in room' });
+      const msg = { from: body.from, type: String(body.type || '').slice(0, 20), payload: body.payload };
+      if (body.to) { const t = room.get(body.to); if (t) sse(t.res, 'msg', msg); }
+      else broadcast(room, body.from, 'msg', msg);
+      res.writeHead(204); return res.end();
+    } catch (e) { return json(res, 400, { error: 'bad request' }); }
+  }
+
+  // ---- static files ----
+  let rel = decodeURIComponent(u.pathname);
+  if (rel === '/') rel = '/index.html';
+  const file = path.normalize(path.join(ROOT, rel));
+  const base = path.basename(file);
+  if (!file.startsWith(ROOT) || PRIVATE.has(base) || base.startsWith('.')) { res.writeHead(404); return res.end('Not found'); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`ScreenStudio meeting signaling server listening on port ${PORT}`);
-});
+server.listen(PORT, () => console.log('Meeting server running on http://localhost:' + PORT));

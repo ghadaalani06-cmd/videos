@@ -18,7 +18,6 @@
     <div class="topbar">
       <a class="nav" href="recorder.html" data-i18n="nav.recorder">Back to recorder</a>
       <button class="nav" id="langBtn" type="button" data-i18n="nav.lang">العربية</button>
-      <button class="nav" id="logoutBtn" type="button" data-logout-en="Sign out" data-logout-ar="تسجيل الخروج">Sign out</button>
     </div>
   </header>
 
@@ -70,7 +69,6 @@
     <div class="call-top">
       <span class="code" id="roomLabel" dir="ltr"></span>
       <button class="tool" id="copyLink" type="button" data-i18n="room.copy">Copy invite link</button>
-      <button class="tool" id="shareMeeting" type="button" data-i18n="room.shareMeeting">Share meeting</button>
       <span class="people" id="peopleCount"></span>
       <span class="rec-banner" id="recBanner" role="status" hidden></span>
     </div>
@@ -85,12 +83,10 @@
         </div>
         <div class="tabpanel" id="panelChat" hidden>
           <div class="chat-log" id="chatLog" aria-live="polite"></div>
-          <div class="chat-recipient"><label for="chatRecipient" data-i18n="room.chat.to">Send message to</label><select id="chatRecipient" aria-label="Choose a participant or everyone"><option value="all" data-i18n="room.chat.everyone">Everyone</option></select><small data-i18n="room.chat.privatehint">Choose a participant for a private message.</small></div>
           <div class="chat-form">
             <input type="text" id="chatText" dir="auto" data-i18n-ph="room.chat.ph" placeholder="Type a message" autocomplete="off">
             <button class="tool" id="chatSend" type="button" data-i18n="room.send">Send</button>
           </div>
-          <div class="chat-emojis" aria-label="Emoji picker"><span class="emoji-label" data-i18n="room.chat.emoji">Add emoji</span><div class="emoji-list"><button type="button" class="emoji-btn" data-emoji="😀" aria-label="Smile">😀</button><button type="button" class="emoji-btn" data-emoji="😂" aria-label="Laugh">😂</button><button type="button" class="emoji-btn" data-emoji="❤️" aria-label="Heart">❤️</button><button type="button" class="emoji-btn" data-emoji="👍" aria-label="Thumbs up">👍</button><button type="button" class="emoji-btn" data-emoji="🎉" aria-label="Party">🎉</button><button type="button" class="emoji-btn" data-emoji="👏" aria-label="Clap">👏</button><button type="button" class="emoji-btn" data-emoji="😍" aria-label="Love">😍</button><button type="button" class="emoji-btn" data-emoji="🙏" aria-label="Thanks">🙏</button><button type="button" class="emoji-btn" data-emoji="🔥" aria-label="Fire">🔥</button><button type="button" class="emoji-btn" data-emoji="😊" aria-label="Happy">😊</button></div></div>
         </div>
         <div class="tabpanel" id="panelCaptions">
           <h2 class="panel-heading">Live Transcript</h2>
@@ -157,20 +153,5 @@
   <script src="i18n.js"></script><script src="app-ui.js"></script>
   <script src="pwa.js"></script>
   <script src="room.js"></script>
-<script src="auth-config.js"></script><script type="module" src="auth-guard.js"></script><script>const m=document.querySelector('[data-menu-en]');if(m){const l=localStorage.getItem('lang')||'en';m.textContent=m.dataset['menu'+(l==='ar'?'Ar':'En')];}</script>
-<script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const cfg=window.SCREENSTUDIO_SUPABASE||{};
-const btn=document.getElementById('logoutBtn');
-if(btn){
- const lang=localStorage.getItem('lang')||'en';
- btn.textContent=btn.dataset[lang==='ar'?'logoutAr':'logoutEn'];
- btn.addEventListener('click',async()=>{
-  btn.disabled=true;
-  try{if(cfg.url&&cfg.anonKey){const client=createClient(cfg.url,cfg.anonKey);await client.auth.signOut();}}
-  finally{location.replace('index.html');}
- });
-}
-</script>
 </body>
 </html>

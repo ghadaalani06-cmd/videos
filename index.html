@@ -1,214 +1,109 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>ScreenStudio — Capture. Meet. Create.</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{--bg:#090d1b;--card:#141a33;--tx:#eef0fa;--mu:#9aa3c7;--ac:#7c6cff;--bd:#252d52;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark}}
-:root[data-theme=light]{--bg:#f5f6fc;--card:#fff;--tx:#14182e;--mu:#5d668d;--bd:#dde1f2}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-nav{display:flex;gap:14px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
-nav b{font-size:18px;margin-inline-end:auto}nav a,nav button{color:var(--tx);text-decoration:none;cursor:pointer}
-button,select,input{font:inherit}button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 14px}
-button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.4}
-main{max-width:1000px;margin:auto;padding:24px 20px}.hero{text-align:center;padding:60px 0}.hero h1{font-size:clamp(32px,6vw,56px);margin:.2em 0}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px}
-video,canvas{width:100%;background:#000;border-radius:12px;max-height:60vh}label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
-select,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}.chk{display:flex;gap:8px;align-items:center;margin:8px 0}.chk input{width:auto}
-.stat{font-variant-numeric:tabular-nums;color:var(--mu)}.hide{display:none}details{margin-top:8px}
-#toast{position:fixed;bottom:20px;inset-inline:20px;max-width:420px;margin:auto;background:var(--card);border:1px solid var(--bd);padding:10px 14px;border-radius:10px;display:none;z-index:9}
-</style></head><body>
-<nav><b>● ScreenStudio</b><a href="#home" data-t="home">Home</a><a href="#recorder" data-t="rec">Recorder</a><a href="#editor" data-t="edit">Editor</a><a href="https://videos-delta-eight.vercel.app/editor.html">Meet</a><button id="lang">العربية</button><input id="un" type="text" placeholder="Your name" style="width:130px;padding:6px"><button id="auth">Sign in</button><button id="theme">☀️ Light</button></nav>
-<main>
-<section id="home"><div class="hero"><small style="color:var(--ac)">YOUR ALL-IN-ONE CREATION SPACE</small><h1 data-t="h1">Make every moment worth capturing.</h1><p style="color:var(--mu)" data-t="sub">Record your screen and polish your videos — all in one simple workspace.</p><p id="welcome" class="stat"></p><p><a href="#recorder"><button class="p" data-t="cta">Start recording →</button></a></p><p class="stat">✓ No watermark &nbsp; ✓ No recording time limit &nbsp; ✓ Your files stay yours</p></div>
-<div class="grid"><div class="card"><h3>◉ Screen + camera</h3>Record screen, camera or both, with microphone and system audio.</div><div class="card"><h3>▤ Notes while recording</h3>Mark key moments, notes, actions and decisions with timestamps.</div><div class="card"><h3>✂ Video editor</h3>Trim, speed, volume, crop, zoom, add text and export.</div></div>
-<h2>FAQ</h2><div class="card"><b>Where are my recordings saved?</b><br>Everything stays in your browser. Download each recording to keep a copy.</div></section>
-
-<section id="recorder" class="hide"><h2>Screen Recorder</h2><div class="grid" style="grid-template-columns:2fr 1fr">
-<div><div class="card"><video id="live" muted playsinline></video><div class="row"><span id="timer" class="stat">00:00:00</span><span id="size" class="stat">0 MB</span><button class="p" id="start">Start recording</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button></div>
-<div id="result" class="hide"><video id="rv" controls playsinline></video><div class="row"><a id="dl"><button class="p">Download</button></a><button id="toEdit">Open in editor ✂</button></div></div></div>
-<div class="card" style="margin-top:16px"><b>Notes and actions</b> <small class="stat">(press M to mark)</small><div class="row"><select id="ntype" style="width:auto"><option>Note</option><option>Action item</option><option>Decision</option></select><input id="ntext" type="text" placeholder="Text…" style="flex:1"><button id="nadd">Add</button></div><div id="notes"></div><button id="nexp" class="hide">Export notes (.txt)</button></div><div class="card" style="margin-top:16px"><b>Live transcript</b><div id="trbox" class="stat" style="max-height:220px;overflow:auto">Speech will appear here while you record (needs microphone on).</div><button id="trexp" class="hide">Export transcript (.txt)</button></div></div>
-<div class="card"><label>Capture</label><select id="mode"><option value="screen">Screen</option><option value="meeting">Meeting</option><option value="cam">Camera only</option></select><div id="mt" class="hide"><label>Meeting name</label><input type="text" id="mname" placeholder="Team call"></div><div class="chk"><input type="checkbox" id="tr"><span>Live transcript</span></div><label>Speech language</label><select id="tl"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="ar-AE">العربية (الإمارات)</option><option value="ar-SA">العربية (السعودية)</option><option value="ar-EG">العربية (مصر)</option></select><label>Voice isolation</label><select id="iso"><option value="strong">Strong – voice only</option><option value="std" selected>Standard – reduce noise</option><option value="off">Off – raw microphone</option></select><label>Background</label><select id="bg"><option value="none">None</option><option value="violet">Violet</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="mint">Mint</option><option value="night">Night</option></select><label>Camera layout</label><select id="lay"><option value="small">Small bubble</option><option value="big">Big bubble</option><option value="side">Side by side</option><option value="full">Camera only (full)</option></select><div class="chk"><input type="checkbox" id="sf"><span>Save straight to a file (long recordings)</span></div>
-<label>Quality</label><select id="q"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select>
-<label>Frame rate</label><select id="fps"><option>15</option><option selected>30</option><option>60</option></select>
-<label>Format</label><select id="fmt"></select>
-<div class="chk"><input type="checkbox" id="sys" checked><span>Computer / tab audio</span></div><div class="chk"><input type="checkbox" id="mic"><span>Microphone</span></div>
-<div class="chk"><input type="checkbox" id="cd" checked><span>3-second countdown</span></div>
-<b>Camera</b><div class="chk"><input type="checkbox" id="face"><span>Show my face</span></div>
-<label>Position</label><select id="pos"><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tr">Top right</option><option value="tl">Top left</option></select>
-<label>Shape</label><select id="shape"><option value="c">Circle</option><option value="r">Rounded square</option></select>
-<div class="chk"><input type="checkbox" id="mir" checked><span>Mirror my camera</span></div>
-<small class="stat">Position/shape/mirror can change while recording. Sharing the screen needs a browser that allows screen capture on this page.</small></div></div></section>
-
-<section id="editor" class="hide"><h2>Video Editor</h2><div class="grid" style="grid-template-columns:2fr 1fr"><div class="card">
-<div id="drop" class="row"><span>Drop a video here, or</span><input type="file" id="file" accept="video/*"></div>
-<canvas id="cv" width="1280" height="720"></canvas><video id="ev" class="hide" playsinline></video>
-<div class="row"><button id="play">Play</button><input type="range" id="seek" min="0" max="1000" value="0" style="flex:1"><span id="et" class="stat">00:00.0 / 00:00.0</span></div>
-<div class="row"><label style="margin:0">Trim start (s)</label><input type="number" id="ts" value="0" min="0" step="0.1" style="width:90px"><button id="setS">Set to playhead</button><label style="margin:0">end</label><input type="number" id="te" value="0" min="0" step="0.1" style="width:90px"><button id="setE">Set to playhead</button></div>
-<div class="row"><button class="p" id="exp" disabled>Export video</button><span id="ep" class="stat"></span><a id="edl" class="hide"><button class="p">Download export</button></a></div></div>
-<div class="card"><b>Clip</b><label>Speed</label><select id="spd"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option><option>3</option><option>4</option></select>
-<label>Volume <span id="vv">100%</span></label><input type="range" id="vol" min="0" max="200" value="100" style="width:100%">
-<b>Frame</b><label>Shape</label><select id="ar"><option value="0">Original</option><option value="1.7778">Wide 16:9</option><option value="1">Square 1:1</option><option value="0.5625">Vertical 9:16</option><option value="0.8">Portrait 4:5</option></select>
-<label>Zoom <span id="zv">100%</span></label><input type="range" id="zoom" min="100" max="300" value="100" style="width:100%">
-<label>Move left/right</label><input type="range" id="px" min="-100" max="100" value="0" style="width:100%"><label>Move up/down</label><input type="range" id="py" min="-100" max="100" value="0" style="width:100%">
-<b>Text</b><input type="text" id="txt" placeholder="Text to show…" style="margin-top:6px"><div class="row"><span class="stat">from</span><input type="number" id="tf" value="0" step="0.1" style="width:80px"><span class="stat">to</span><input type="number" id="tt" value="3" step="0.1" style="width:80px"></div><button id="tplay">Use playhead as start</button>
-<b style="display:block;margin-top:10px">Export</b><label>Resolution</label><select id="res"><option value="0">Same as original</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option></select></div></div></section>
-<section id="room" class="hide"><h2>Meeting room</h2><small class="stat">Free. No watermark. No time limit.</small>
-<div id="lobby" class="card" style="max-width:520px;margin-top:12px"><b>Start or join a meeting</b>
-<label>Your name</label><div class="row"><input type="text" id="rn" style="flex:1"><button id="rsave">Save</button></div>
-<label>Meeting server</label><div class="row"><input type="text" id="srv" placeholder="wss://your-server or localhost:8080" style="flex:1"><button id="rlocal">Use localhost:8080</button></div>
-<div class="row"><button class="p" id="rnew">Start a new meeting</button></div>
-<div class="row"><input type="text" id="code" placeholder="Meeting code" style="flex:1"><button id="rjoin">Join</button></div>
-<small class="stat">Video and audio go directly between people in the meeting. The server only helps them connect and relays chat and mic/camera status. Anyone with the link can join, so share it only with people you invite.</small></div>
-<div id="call" class="hide"><div class="row"><b id="rtitle"></b><button id="rcopy">Copy invite link</button><button id="rmute">Mute</button><button id="rcam">Stop camera</button><button id="rleave">Leave</button></div>
-<div class="grid" style="grid-template-columns:2fr 1fr"><div id="tiles" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"></div>
-<div class="card"><b>Chat</b><div id="chat" class="stat" style="height:280px;overflow:auto"></div><div class="row"><input type="text" id="cm" style="flex:1" placeholder="Message…"><button id="csend">Send</button></div></div></div></div></section>
-</main><div id="toast"></div>
-<script>
-const $=id=>document.getElementById(id),pad=n=>String(Math.floor(n)).padStart(2,'0');
-const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5000)};
-const T={ar:{home:'الرئيسية',rec:'المسجّل',edit:'المحرر',h1:'اجعل كل لحظة تستحق التسجيل.',sub:'سجّل شاشتك وحسّن فيديوهاتك في مساحة عمل واحدة بسيطة.',cta:'ابدأ التسجيل ←'}};
-let lang='en';$('lang').onclick=()=>{lang=lang=='en'?'ar':'en';document.documentElement.dir=lang=='ar'?'rtl':'ltr';$('lang').textContent=lang=='ar'?'English':'العربية';document.querySelectorAll('[data-t]').forEach(e=>{e.dataset.en=e.dataset.en||e.textContent;e.textContent=lang=='ar'?T.ar[e.dataset.t]:e.dataset.en})};
-$('theme').onclick=()=>{const l=document.documentElement.dataset.theme!='light';document.documentElement.dataset.theme=l?'light':'dark';$('theme').textContent=l?'🌙 Dark':'☀️ Light'};
-function route(){const h=(location.hash||'#home').slice(1);if(h==='room'||h.startsWith('room-')){const code=h.startsWith('room-')?h.slice(5):'';location.replace('room.html'+(code?'?r='+encodeURIComponent(code):''));return}const k=h;['home','recorder','editor','room'].forEach(s=>$(s).classList.toggle('hide',s!=k))}addEventListener('hashchange',route);route();
-// formats
-const fm=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].filter(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
-$('fmt').innerHTML=fm.map(t=>`<option value="${t}">${t.includes('mp4')?'MP4':'WebM'}${t.includes('vp9')?' (VP9)':t.includes('vp8')?' (VP8)':''}</option>`).join('');
-// RECORDER
-let rec,chunks=[],streams=[],ac,tick,t0,paused=0,pstart=0,bytes=0,notes=[],raf,camV,scrV,cvs;
-const elapsed=()=>(performance.now()-t0-paused-(pstart?performance.now()-pstart:0))/1000;
-const fmtT=s=>`${pad(s/3600)}:${pad(s/60%60)}:${pad(s%60)}`;
-function drawLoop(c,g,fps){const w=c.width,h=c.height;const d=()=>{g.fillStyle='#000';g.fillRect(0,0,w,h);
- if(scrV&&scrV.videoWidth){const r=Math.min(w/scrV.videoWidth,h/scrV.videoHeight),vw=scrV.videoWidth*r,vh=scrV.videoHeight*r;g.drawImage(scrV,(w-vw)/2,(h-vh)/2,vw,vh)}
- if(camV&&$('face').checked&&camV.videoWidth){const s=Math.round(h*.28),m=Math.round(h*.03),p=$('pos').value,x=p[1]=='r'?w-s-m:m,y=p[0]=='b'?h-s-m:m,sq=Math.min(camV.videoWidth,camV.videoHeight),sx=(camV.videoWidth-sq)/2,sy=(camV.videoHeight-sq)/2;
-  g.save();g.beginPath();if($('shape').value=='c')g.arc(x+s/2,y+s/2,s/2,0,7);else g.roundRect(x,y,s,s,s*.18);g.clip();
-  if($('mir').checked){g.translate(x+s,y);g.scale(-1,1);g.drawImage(camV,sx,sy,sq,sq,0,0,s,s)}else g.drawImage(camV,sx,sy,sq,sq,x,y,s,s);g.restore()}};
- clearInterval(raf);raf=setInterval(d,1000/fps)}
-const vid=s=>new Promise(r=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=s;v.onloadedmetadata=()=>{v.play();r(v)}});
-$('start').onclick=async()=>{try{
- const H=+$('q').value,fps=+$('fps').value,mode=$('mode').value,W=Math.round(H*16/9);let screen=null,cam=null,mic=null;
- if(mode!='cam')screen=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:H},frameRate:{ideal:fps}},audio:$('sys').checked});
- if(mode=='cam'||$('face').checked)cam=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280}},audio:false});
- if($('mic').checked)try{mic=await navigator.mediaDevices.getUserMedia({audio:isoC()})}catch(e){toast('Microphone unavailable — continuing without it.')}
- streams=[screen,cam,mic].filter(Boolean);
- scrV=screen?await vid(screen):cam?await vid(cam):null;camV=cam&&screen?await vid(cam):null;
- let out;const needCanvas=!!camV||(!!screen&&$('bg').value!='none');
- if(needCanvas){cvs=document.createElement('canvas');cvs.width=W;cvs.height=H;const g=cvs.getContext('2d');drawLoop(cvs,g,fps);out=cvs.captureStream(fps)}else out=new MediaStream((screen||cam).getVideoTracks());
- ac=new AudioContext();const dest=ac.createMediaStreamDestination();let na=0;
- [screen,mic].forEach(s=>{if(s&&s.getAudioTracks().length){ac.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(dest);na++}});
- if(na)dest.stream.getAudioTracks().forEach(t=>out.addTrack(t));
- $('live').srcObject=out;$('live').play();
- if($('cd').checked)for(let i=3;i>0;i--){toast('Starting in '+i+'…');await new Promise(r=>setTimeout(r,1000))}
- wr=null;if($('sf').checked&&window.showSaveFilePicker){try{const fh=await showSaveFilePicker({suggestedName:'recording.webm',types:[{accept:{'video/webm':['.webm']}}]});wr=await fh.createWritable()}catch(e){toast('Save-to-file unavailable here; keeping the recording in memory.')}}chunks=[];bytes=0;paused=0;pstart=0;notes=[];renderNotes();
- rec=new MediaRecorder(out,{mimeType:$('fmt').value,videoBitsPerSecond:H>=1440?16e6:H>=1080?8e6:4e6});
- rec.ondataavailable=e=>{if(e.data.size){bytes+=e.data.size;if(wr)wr.write(e.data);else chunks.push(e.data)}};
- rec.onstop=finish;rec.start(1000);t0=performance.now();startTr();
- tick=setInterval(()=>{$('timer').textContent=fmtT(elapsed());$('size').textContent=(bytes/1048576).toFixed(1)+' MB'},500);
- (screen||cam).getVideoTracks()[0].onended=()=>{if(rec&&rec.state!='inactive')rec.stop()};
- $('start').disabled=true;$('pause').disabled=$('stop').disabled=false;$('result').classList.add('hide');
-}catch(e){streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));toast('Could not start: '+(e.name=='NotAllowedError'?'permission was denied or screen capture is blocked in this embedded page. Open the link in its own tab and try again.':e.message))}};
-$('pause').onclick=()=>{if(rec.state=='recording'){rec.pause();pstart=performance.now();$('pause').textContent='Resume'}else{rec.resume();paused+=performance.now()-pstart;pstart=0;$('pause').textContent='Pause'}};
-$('stop').onclick=()=>{if(rec&&rec.state!='inactive')rec.stop()};
-let lastBlob;function finish(){stopTr();if(wr){const w=wr;wr=null;w.close().then(()=>toast('Saved to your file.'));clearInterval(tick);clearInterval(raf);streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));ac&&ac.close();$('live').srcObject=null;$('start').disabled=false;$('pause').disabled=$('stop').disabled=true;return}clearInterval(tick);clearInterval(raf);streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));ac&&ac.close();
- lastBlob=new Blob(chunks,{type:rec.mimeType.split(';')[0]});const u=URL.createObjectURL(lastBlob);$('rv').src=u;$('dl').href=u;$('dl').download='recording-'+Date.now()+(lastBlob.type.includes('mp4')?'.mp4':'.webm');
- $('live').srcObject=null;$('result').classList.remove('hide');$('start').disabled=false;$('pause').disabled=$('stop').disabled=true;$('pause').textContent='Pause'}
-$('toEdit').onclick=()=>{loadVideo(lastBlob);location.hash='#editor'};
-function addNote(t,x){notes.push({s:t0&&rec&&rec.state!='inactive'?elapsed():0,type:t,text:x});renderNotes()}
-function renderNotes(){$('notes').innerHTML=notes.map(n=>`<div class="stat">[${fmtT(n.s)}] <b>${n.type}</b> ${n.text.replace(/</g,'&lt;')}</div>`).join('');$('nexp').classList.toggle('hide',!notes.length)}
-$('nadd').onclick=()=>{addNote($('ntype').value,$('ntext').value||'(marked)');$('ntext').value=''};
-addEventListener('keydown',e=>{if(e.key.toLowerCase()=='m'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&rec&&rec.state!='inactive')addNote('Mark','Key moment')});
-$('nexp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes.map(n=>`[${fmtT(n.s)}] ${n.type}: ${n.text}`).join('\n')],{type:'text/plain'}));a.download='notes.txt';a.click()};
-let wr=null,sr,trLines=[],trOn=false;const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function isoC(){const m=$('iso').value;return m=='off'?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:m=='strong'?{echoCancellation:true,noiseSuppression:true,autoGainControl:true,voiceIsolation:true}:{echoCancellation:true,noiseSuppression:true}}
-function drawLoop(c,g,fps){const w=c.width,h=c.height,G={violet:['#4b2fd0','#b06cff'],sunset:['#ff7a59','#ffc371'],ocean:['#0a6cff','#00d4c8'],mint:['#2fd9a0','#c8ffe9'],night:['#0b1020','#252d6e']};
- const cover=(v,x,y,W,H,m,rd)=>{const k=Math.max(W/v.videoWidth,H/v.videoHeight),cw=W/k,ch=H/k,sx=(v.videoWidth-cw)/2,sy=(v.videoHeight-ch)/2;g.save();g.beginPath();if(rd=='c')g.arc(x+W/2,y+H/2,W/2,0,7);else g.roundRect(x,y,W,H,rd?W*.18:h*.015);g.clip();if(m){g.translate(x+W,y);g.scale(-1,1);g.drawImage(v,sx,sy,cw,ch,0,0,W,H)}else g.drawImage(v,sx,sy,cw,ch,x,y,W,H);g.restore()};
- const d=()=>{const bg=$('bg').value,lay=$('lay').value,mir=$('mir').checked,face=camV&&$('face').checked&&camV.videoWidth;
-  if(bg!='none'){const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,G[bg][0]);gr.addColorStop(1,G[bg][1]);g.fillStyle=gr}else g.fillStyle='#000';g.fillRect(0,0,w,h);
-  const pad=bg!='none'?h*.06:0;let sw=w-2*pad,sh=h-2*pad;if(face&&lay=='side')sw=w*.68-pad;
-  if(face&&lay=='full'){cover(camV,0,0,w,h,mir);return}
-  if(scrV&&scrV.videoWidth){const r=Math.min(sw/scrV.videoWidth,sh/scrV.videoHeight),vw=scrV.videoWidth*r,vh=scrV.videoHeight*r,x=pad+(sw-vw)/2,y=pad+(sh-vh)/2;g.save();if(pad){g.shadowColor='#0008';g.shadowBlur=h*.04;g.beginPath();g.roundRect(x,y,vw,vh,h*.015);g.clip()}g.drawImage(scrV,x,y,vw,vh);g.restore()}
-  if(face){if(lay=='side')cover(camV,w*.68,pad,w*.32-pad,h-2*pad,mir);else{const s=Math.round(h*(lay=='big'?.45:.28)),m=Math.round(h*.03),p=$('pos').value,x=p[1]=='r'?w-s-m:m,y=p[0]=='b'?h-s-m:m;cover(camV,x,y,s,s,mir,$('shape').value=='c'?'c':'r')}}};
- clearInterval(raf);raf=setInterval(d,1000/fps)}
-function startTr(){if(!$('tr').checked)return;const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){toast('Live transcript needs a browser with speech recognition (Chrome or Edge) and internet.');return}
- trLines=[];trOn=true;$('trbox').textContent='Listening…';$('trexp').classList.remove('hide');
- const go=()=>{sr=new R();sr.continuous=true;sr.interimResults=true;sr.lang=$('tl').value;
-  sr.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)trLines.push({s:elapsed(),t:r[0].transcript.trim()});else it+=r[0].transcript}
-   $('trbox').innerHTML=trLines.map(l=>'['+fmtT(l.s)+'] '+esc(l.t)).join('<br>')+(it?'<br><i>'+esc(it)+'</i>':'');$('trbox').scrollTop=1e9};
-  sr.onend=()=>{if(trOn)try{go()}catch(e){}};sr.onerror=()=>{};try{sr.start()}catch(e){}};go()}
-function stopTr(){trOn=false;try{sr&&sr.stop()}catch(e){}}
-$('tl').onchange=()=>{if(trOn)try{sr.stop()}catch(e){}};
-$('trexp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([($('mname').value||'Recording')+'\n\n'+trLines.map(l=>'['+fmtT(l.s)+'] '+l.t).join('\n')],{type:'text/plain'}));a.download='transcript.txt';a.click()};
-$('mode').onchange=()=>{const m=$('mode').value=='meeting';$('mt').classList.toggle('hide',!m);if(m){$('tr').checked=true;$('mic').checked=true}};
-let user='';try{user=localStorage.getItem('ss_user')||''}catch(e){}
-function authUI(){$('un').classList.toggle('hide',!!user);$('auth').textContent=user?'Sign out':'Sign in';$('welcome').textContent=user?'Welcome, '+user+' — ready to create?':''}
-$('auth').onclick=()=>{if(user){user='';try{localStorage.removeItem('ss_user')}catch(e){}}else{const n=$('un').value.trim();if(!n){toast('Type your name first.');return}user=n;try{localStorage.setItem('ss_user',n)}catch(e){}}authUI()};authUI();
-// EDITOR
-const ev=$('ev'),cv=$('cv'),cx=cv.getContext('2d');let loaded=false,exporting=false;
-function loadVideo(b){ev.src=URL.createObjectURL(b);ev.onloadedmetadata=async()=>{if(!isFinite(ev.duration)){ev.currentTime=1e9;await new Promise(r=>ev.onseeked=r);ev.currentTime=0;await new Promise(r=>ev.onseeked=r)}
- $('te').value=ev.duration.toFixed(1);$('exp').disabled=false;loaded=true;ev.currentTime=0;requestAnimationFrame(paint)}}
-$('file').onchange=e=>e.target.files[0]&&loadVideo(e.target.files[0]);
-['dragover','drop'].forEach(n=>$('editor').addEventListener(n,e=>{e.preventDefault();if(n=='drop'&&e.dataTransfer.files[0])loadVideo(e.dataTransfer.files[0])}));
-function outSize(){const vw=ev.videoWidth||1280,vh=ev.videoHeight||720,a=+$('ar').value||vw/vh;let w,h;if(a>=vw/vh){w=vw;h=vw/a}else{h=vh;w=vh*a}
- const cap=+$('res').value;if(cap&&Math.min(w,h)>cap){const k=cap/Math.min(w,h);w*=k;h*=k}return[Math.round(w/2)*2,Math.round(h/2)*2]}
-function paint(){if(!loaded)return;const[w,h]=outSize();if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}
- const z=$('zoom').value/100,vw=ev.videoWidth,vh=ev.videoHeight,s=Math.max(w/vw,h/vh)*z,dw=vw*s,dh=vh*s;
- const ox=(dw-w)/2*($('px').value/100),oy=(dh-h)/2*($('py').value/100);
- cx.fillStyle='#000';cx.fillRect(0,0,w,h);cx.drawImage(ev,(w-dw)/2-ox,(h-dh)/2-oy,dw,dh);
- const t=ev.currentTime,x=$('txt').value;if(x&&t>=+$('tf').value&&t<=+$('tt').value){const f=Math.round(h*.07);cx.font=`bold ${f}px system-ui,sans-serif`;cx.textAlign='center';cx.lineWidth=f/8;cx.strokeStyle='#000';cx.fillStyle='#fff';cx.strokeText(x,w/2,h-f*1.2);cx.fillText(x,w/2,h-f*1.2)}
- const ts=+$('ts').value,te=+$('te').value||ev.duration;
- if(!ev.paused&&!exporting&&t>=te){ev.pause();$('play').textContent='Play'}
- $('seek').value=t/ev.duration*1000;$('et').textContent=`${pad(t/60)}:${(t%60).toFixed(1).padStart(4,'0')} / ${pad(ev.duration/60)}:${(ev.duration%60).toFixed(1).padStart(4,'0')}`;requestAnimationFrame(paint)}
-$('play').onclick=()=>{if(!loaded)return;if(ev.paused){const ts=+$('ts').value,te=+$('te').value;if(ev.currentTime<ts||ev.currentTime>=te)ev.currentTime=ts;ev.playbackRate=+$('spd').value;ev.volume=Math.min(1,$('vol').value/100);ev.play();$('play').textContent='Pause'}else{ev.pause();$('play').textContent='Play'}};
-$('seek').oninput=()=>{if(loaded)ev.currentTime=$('seek').value/1000*ev.duration};
-$('setS').onclick=()=>$('ts').value=ev.currentTime.toFixed(1);$('setE').onclick=()=>$('te').value=ev.currentTime.toFixed(1);$('tplay').onclick=()=>{$('tf').value=ev.currentTime.toFixed(1);$('tt').value=(ev.currentTime+3).toFixed(1)};
-$('spd').onchange=()=>ev.playbackRate=+$('spd').value;$('vol').oninput=()=>{$('vv').textContent=$('vol').value+'%';ev.volume=Math.min(1,$('vol').value/100)};$('zoom').oninput=()=>$('zv').textContent=$('zoom').value+'%';
-$('exp').onclick=async()=>{if(!loaded||exporting)return;exporting=true;ev.pause();$('exp').disabled=true;$('edl').classList.add('hide');
- const ts=+$('ts').value,te=+$('te').value||ev.duration;ev.currentTime=ts;await new Promise(r=>ev.onseeked=r);
- const c=new AudioContext(),src=c.createMediaElementSource(ev),gain=c.createGain(),dest=c.createMediaStreamDestination();gain.gain.value=$('vol').value/100;src.connect(gain);gain.connect(dest);
- const out=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>out.addTrack(t));const ch=[];
- const mime=fm[0],mr=new MediaRecorder(out,{mimeType:mime,videoBitsPerSecond:8e6});mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
- const done=new Promise(r=>mr.onstop=r);ev.volume=1;ev.playbackRate=+$('spd').value;mr.start(500);await ev.play();
- const iv=setInterval(()=>{const p=Math.min(1,(ev.currentTime-ts)/(te-ts));$('ep').textContent='Exporting '+Math.round(p*100)+'% (plays in real time)';if(ev.currentTime>=te||ev.ended){clearInterval(iv);ev.pause();mr.stop()}},200);
- await done;c.close();exporting=false;$('exp').disabled=false;$('ep').textContent='Done';
- const b=new Blob(ch,{type:mime.split(';')[0]}),a=$('edl');a.href=URL.createObjectURL(b);a.download='edited-'+Date.now()+(b.type.includes('mp4')?'.mp4':'.webm');a.classList.remove('hide')};
-// MEETING ROOM
-const RTC={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},me=Math.random().toString(36).slice(2,9);let ws,pcs={},ls,rcode='',q=Promise.resolve();
-try{$('rn').value=localStorage.getItem('ss_name')||user;$('srv').value=localStorage.getItem('ss_srv')||''}catch(e){}
-if(!$('rn').value)$('rn').value=user;if(!$('srv').value&&/^(localhost|127\.)/.test(location.hostname))$('srv').value=location.host;
-const wsURL=s=>/^wss?:/.test(s)?s:(location.protocol=='https:'&&!/^(localhost|127\.)/.test(s)?'wss://':'ws://')+s;
-const rsend=m=>ws&&ws.readyState==1&&ws.send(JSON.stringify(m));
-const chatAdd=(n,t)=>{const d=document.createElement('div');d.textContent=(n?n+': ':'')+t;$('chat').appendChild(d);$('chat').scrollTop=1e9};
-const tile=(id,name)=>{let t=$('t-'+id);if(!t){t=document.createElement('div');t.id='t-'+id;t.className='card';t.innerHTML='<video autoplay playsinline></video><div class="stat"><span class="nm"></span> <span class="st"></span></div>';$('tiles').appendChild(t)}t.querySelector('.nm').textContent=name||id;return t};
-const stat=()=>rsend({type:'status',mic:!ls.getAudioTracks()[0]||ls.getAudioTracks()[0].enabled,cam:!ls.getVideoTracks()[0]||ls.getVideoTracks()[0].enabled});
-function mk(id,name,init){const pc=new RTCPeerConnection(RTC);pcs[id]=pc;ls.getTracks().forEach(t=>pc.addTrack(t,ls));
- pc.onicecandidate=e=>e.candidate&&rsend({to:id,type:'ice',c:e.candidate});
- pc.ontrack=e=>{tile(id,name).querySelector('video').srcObject=e.streams[0]};
- pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed')toast((name||'A participant')+' lost connection (a firewall may need a TURN server).')};
- if(init)pc.onnegotiationneeded=async()=>{await pc.setLocalDescription(await pc.createOffer());rsend({to:id,type:'offer',d:pc.localDescription})};return pc}
-async function handle(m){
- if(m.type=='peers')m.peers.forEach(p=>{tile(p.id,p.name);mk(p.id,p.name,true)});
- else if(m.type=='joined'){tile(m.id,m.name);chatAdd('',m.name+' joined');stat()}
- else if(m.type=='left'){if(pcs[m.id])pcs[m.id].close();delete pcs[m.id];const t=$('t-'+m.id);if(t)t.remove()}
- else if(m.type=='offer'){const pc=pcs[m.from]||mk(m.from,m.name,false);await pc.setRemoteDescription(m.d);await pc.setLocalDescription(await pc.createAnswer());rsend({to:m.from,type:'answer',d:pc.localDescription})}
- else if(m.type=='answer'){if(pcs[m.from])await pcs[m.from].setRemoteDescription(m.d)}
- else if(m.type=='ice'){try{await pcs[m.from].addIceCandidate(m.c)}catch(e){}}
- else if(m.type=='chat')chatAdd(m.name,m.text);
- else if(m.type=='status'){const t=$('t-'+m.from);if(t)t.querySelector('.st').textContent=(m.mic?'':'🔇 ')+(m.cam?'':'📷 off')}}
-async function startMeeting(code){
- const name=$('rn').value.trim(),srv=$('srv').value.trim();if(!name){toast('Enter your name first.');return}if(!code){toast('Enter a meeting code.');return}if(!srv){toast('Enter the meeting server address, or use localhost:8080.');return}
- try{ls=await navigator.mediaDevices.getUserMedia({video:true,audio:isoC()})}catch(e){try{ls=await navigator.mediaDevices.getUserMedia({audio:isoC()});toast('No camera — joining with audio only.')}catch(e2){toast('Camera or microphone blocked. If this page is embedded, open it in its own tab.');return}}
- try{localStorage.setItem('ss_name',name);localStorage.setItem('ss_srv',srv)}catch(e){}
- try{ws=new WebSocket(wsURL(srv))}catch(e){toast('That server address is not valid.');ls.getTracks().forEach(t=>t.stop());return}
- ws.onerror=()=>{toast('Could not reach the meeting server. Is it running, and is this page allowed to connect to it?');if(!rcode){ls.getTracks().forEach(t=>t.stop())}};
- ws.onopen=()=>{rcode=code;rsend({type:'join',room:code,id:me,name});$('lobby').classList.add('hide');$('call').classList.remove('hide');$('rtitle').textContent='Meeting '+code;const v=tile('me',name+' (you)').querySelector('video');v.srcObject=ls;v.muted=true};
- ws.onmessage=ev=>{q=q.then(()=>handle(JSON.parse(ev.data))).catch(()=>{})};
- ws.onclose=()=>{if(rcode)toast('Disconnected from the meeting server.')}}
-$('rsave').onclick=()=>{try{localStorage.setItem('ss_name',$('rn').value.trim());localStorage.setItem('ss_srv',$('srv').value.trim())}catch(e){}toast('Saved.')};
-$('rlocal').onclick=()=>$('srv').value='localhost:8080';
-$('rnew').onclick=()=>startMeeting(Math.random().toString(36).slice(2,8));
-$('rjoin').onclick=()=>startMeeting($('code').value.toLowerCase().replace(/[^a-z0-9]/g,''));
-$('rmute').onclick=()=>{const a=ls.getAudioTracks()[0];if(!a)return;a.enabled=!a.enabled;$('rmute').textContent=a.enabled?'Mute':'Unmute';stat()};
-$('rcam').onclick=()=>{const v=ls.getVideoTracks()[0];if(!v)return;v.enabled=!v.enabled;$('rcam').textContent=v.enabled?'Stop camera':'Start camera';stat()};
-$('csend').onclick=()=>{const t=$('cm').value.trim();if(!t)return;rsend({type:'chat',text:t});chatAdd('You',t);$('cm').value=''};$('cm').onkeydown=e=>{if(e.key=='Enter')$('csend').click()};
-$('rcopy').onclick=async()=>{const l=location.href.split('#')[0]+'#room-'+rcode;try{await navigator.clipboard.writeText(l);toast('Invite link copied. People also need the same server address.')}catch(e){toast(l)}};
-$('rleave').onclick=()=>{rcode='';Object.values(pcs).forEach(p=>p.close());pcs={};if(ws)ws.close();if(ls)ls.getTracks().forEach(t=>t.stop());$('tiles').innerHTML='';$('chat').innerHTML='';$('call').classList.add('hide');$('lobby').classList.remove('hide')};
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screen Recorder — Capture. Meet. Create.</title>
+  <meta name="theme-color" content="#090d1b">
+  <meta name="description" content="Record your screen, host meetings with live transcripts, and edit videos in one simple workspace.">
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="index.html"><span class="brand-mark">●</span> Screen<span>Studio</span></a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a class="nav-cta" href="recorder.html">Start recording <span>↗</span></a>
+    </div>
+    <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch language">العربية</button>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">☀️ <span>Light</span></button>
+    <button class="mobile-menu" aria-label="Open menu" id="menuBtn">☰</button>
+  </nav>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> YOUR ALL-IN-ONE CREATION SPACE</div>
+        <h1>Make every moment<br><span>worth capturing.</span></h1>
+        <p class="hero-sub">Record your screen, bring people together, capture the conversation, and polish your videos — all in one simple workspace.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="recorder.html">Start recording <span>→</span></a>
+          <a class="button secondary" href="room.html">Meet with people</a>
+        </div>
+        <div class="trust-line"><span>✓</span> No watermark <span>✓</span> No recording time limit <span>✓</span> Your files stay yours</div>
+      </div>
+      <div class="hero-visual" aria-label="Product feature preview">
+        <div class="glow"></div>
+        <div class="preview-window">
+          <div class="window-top"><div class="window-dots"><i></i><i></i><i></i></div><span>YOUR WORKSPACE</span><b>•••</b></div>
+          <div class="preview-content">
+            <div class="preview-sidebar"><div class="side-logo">S</div><i class="selected">▣</i><i>◉</i><i>✂</i><i>⚙</i></div>
+            <div class="preview-main">
+              <div class="preview-heading"><small>WORKSPACE / RECORDING</small><strong>Ready when you are.</strong></div>
+              <div class="screen-card"><div class="screen-toolbar"><span><b></b> Live preview</span><span>00:12:48</span></div><div class="screen-art"><div class="art-orbit one"></div><div class="art-orbit two"></div><div class="art-center">S</div><div class="art-caption">Your ideas, in motion.</div></div></div>
+              <div class="preview-controls"><span class="control-red">●</span><span>Screen + microphone</span><span class="control-pill">HD</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="float-card transcript"><span class="float-icon">☷</span><div><b>Live transcript</b><small>Words captured as you speak</small></div><span class="float-check">✓</span></div>
+        <div class="float-card edit-float"><span class="float-icon purple">✂</span><div><b>Video editor</b><small>Make the final cut</small></div></div>
+      </div>
+    </section>
+    <section class="quick-strip" aria-label="Main tools">
+      <a href="recorder.html"><span>◉</span><b>Screen recorder</b><small>Capture screen and camera</small><em>↗</em></a>
+      <a href="recorder.html?mode=meeting"><span>▤</span><b>Meeting recorder</b><small>Keep the important moments</small><em>↗</em></a>
+      <a href="room.html"><span>◎</span><b>Meeting room</b><small>Meet and share live captions</small><em>↗</em></a>
+      <a href="editor.html"><span>✂</span><b>Video editor</b><small>Polish your recordings</small><em>↗</em></a>
+    </section>
+    <section class="features section-wrap" id="features">
+      <div class="section-heading"><div class="eyebrow">ONE WORKSPACE. MORE POSSIBILITIES.</div><h2>Everything you need to<br><span>capture and communicate.</span></h2><p>From the first recording to the final edit, your tools are right where you need them.</p></div>
+      <div class="feature-grid">
+        <article class="feature-card feature-large"><div class="feature-symbol red">◉</div><div class="feature-text"><h3>Screen recording, made simple</h3><p>Capture a tab, window, or your entire screen. Add your camera and microphone when you need a more personal touch.</p><a href="recorder.html">Open recorder →</a></div><div class="mini-screen"><div class="mini-top"><i></i><i></i><i></i></div><div class="mini-play">▶</div><div class="mini-timeline"><b></b></div></div></article>
+        <article class="feature-card"><div class="feature-symbol blue">◎</div><h3>Meet face to face</h3><p>Create a room, invite people, and stay connected with built-in meeting tools.</p><a href="room.html">Open meeting room →</a></article>
+        <article class="feature-card"><div class="feature-symbol green">☷</div><h3>Follow every word</h3><p>Use live speech transcripts to make conversations easier to follow and review. Ask participants before sharing their speech.</p><a href="room.html">Explore meetings →</a></article>
+        <article class="feature-card"><div class="feature-symbol purple">✂</div><h3>Make it yours</h3><p>Bring your recording into the video editor and shape it into something ready to share.</p><a href="editor.html">Open video editor →</a></article>
+      </div>
+    </section>
+    <section class="steps-section" id="how-it-works">
+      <div class="section-wrap steps-inner"><div><div class="eyebrow">A SIMPLE WAY TO GET STARTED</div><h2>From idea to<br><span>finished video.</span></h2><p class="steps-intro">No complicated setup. Choose a tool and get straight to work.</p><a class="button primary" href="recorder.html">Create your first recording →</a></div>
+        <div class="steps-list"><div class="step"><b>01</b><div><h3>Choose your workspace</h3><p>Start a screen recording, launch a meeting, or open the editor.</p></div></div><div class="step"><b>02</b><div><h3>Capture what matters</h3><p>Select your screen and audio sources, then start when you're ready.</p></div></div><div class="step"><b>03</b><div><h3>Review and refine</h3><p>Preview your recording, save your file, and edit it for sharing.</p></div></div></div>
+      </div>
+    </section>
+    <section class="faq section-wrap" id="faq"><div class="section-heading"><div class="eyebrow">GOOD TO KNOW</div><h2>Questions, <span>answered.</span></h2></div><div class="faq-grid">
+      <details><summary>Is the screen recorder free?</summary><p>The app is designed for free recording without a watermark or an imposed recording time limit. Browser and device capabilities may affect available features.</p></details>
+      <details><summary>Can I record my microphone and screen?</summary><p>Yes. Choose the available screen, microphone, and camera sources before recording. Your browser will ask for the required permissions.</p></details>
+      <details><summary>Can I create meetings with live transcripts?</summary><p>Yes. Open a meeting room and enable live transcription where supported. Make sure everyone knows and agrees before sharing their speech.</p></details>
+      <details><summary>Where are my recordings saved?</summary><p>Recordings are handled in your browser. Download or save each recording to your device so you keep a copy.</p></details>
+    </div></section>
+    <section class="final-cta"><div class="eyebrow">READY WHEN YOU ARE</div><h2>Your next great recording<br>starts <span>right here.</span></h2><p>Open your workspace and bring your next idea to life.</p><a class="button light" href="recorder.html">Start recording <span>→</span></a></section>
+  </main>
+  <footer class="site-footer"><a class="brand" href="index.html"><span class="brand-mark">●</span> Screen<span>Studio</span></a><p>Capture. Meet. Create.</p><div><a href="recorder.html">Recorder</a><a href="room.html">Meetings</a><a href="editor.html">Editor</a></div><small>© <span id="year"></span> ScreenStudio. Built for your next idea.</small></footer>
+  <script src="landing-i18n.js"></script>
+  <script src="pwa.js"></script>
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    document.getElementById('menuBtn').addEventListener('click', () => document.querySelector('.nav-links').classList.toggle('open'));
+    const themeButton = document.getElementById('themeToggle');
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      const light = theme === 'light';
+      themeButton.innerHTML = light ? '🌙 <span>Dark</span>' : '☀️ <span>Light</span>';
+      themeButton.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+      themeButton.title = light ? 'Switch to dark mode' : 'Switch to light mode';
+      document.querySelector('meta[name="theme-color"]').content = light ? '#f5f7fc' : '#090d1b';
+    }
+    let savedTheme = 'dark';
+    try { savedTheme = localStorage.getItem('screenstudio-theme') || 'dark'; } catch (_) {}
+    applyTheme(savedTheme);
+    themeButton.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      try { localStorage.setItem('screenstudio-theme', next); } catch (_) {}
+    });
+  </script>
+</body>
+</html>

@@ -15,10 +15,10 @@
     <span class="tally" aria-hidden="true"></span>
     <h1 data-i18n="title.recorder">Screen Recorder</h1>
     <p data-i18n="tagline">Free. No watermark. No time limit.</p>
-    <div class="topbar"><a class="nav" href="room.html" data-i18n="nav.room">Meet with people</a>
+    <div class="topbar">
+      <a class="nav" href="room.html" data-i18n="nav.room">Meet with people</a>
       <a class="nav" href="editor.html" target="_blank" rel="noopener" data-i18n="nav.editor">Video editor</a>
       <button class="nav" id="langBtn" type="button" data-i18n="nav.lang">العربية</button>
-      <button class="nav" id="logoutBtn" type="button" data-logout-en="Sign out" data-logout-ar="تسجيل الخروج">Sign out</button>
     </div>
   </header>
 
@@ -72,7 +72,6 @@
         <div class="modes" role="group" aria-label="Mode">
           <button type="button" id="modeScreen" class="on" aria-pressed="true" data-i18n="mode.screen">Screen</button>
           <button type="button" id="modeMeeting" aria-pressed="false" data-i18n="mode.meeting">Meeting</button>
-          <button type="button" id="modeCamera" aria-pressed="false" data-i18n="mode.camera">Camera only</button>
         </div>
         <label class="switch" id="screenTranscriptToggle"><input type="checkbox" id="screenTranscriptOn"><span>Live transcript during screen recording</span></label>
         <button class="primary" id="start" type="button" data-i18n="start">Start recording</button>
@@ -84,9 +83,7 @@
         <p class="msg" id="msg" role="status"></p>
         <div class="result" id="result" hidden>
           <h2 data-i18n="rec.ready">Recording ready</h2>
-          <button class="secondary" id="playRecording" type="button">Play recording</button>
           <a class="primary link" id="download" download data-i18n="download">Download recording</a>
-          <button class="secondary" id="shareVideo" type="button" hidden>Share video</button>
           <button class="secondary" id="editBtn" type="button" data-i18n="edit">Edit this recording</button>
           <button class="ghost" id="discard" type="button" data-i18n="discard">Discard and record again</button>
         </div>
@@ -289,25 +286,10 @@
     </aside>
   </main>
 
-  <script src="i18n.js"></script><script src="video-share.js"></script><script src="app-ui.js"></script>
+  <script src="i18n.js"></script><script src="app-ui.js"></script>
   <script src="pwa.js"></script>
   <script src="clipstore.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
   <script src="recorder.js"></script>
-<script src="auth-config.js"></script><script type="module" src="auth-guard.js"></script><script>const m=document.querySelector('[data-menu-en]');if(m){const l=localStorage.getItem('lang')||'en';m.textContent=m.dataset['menu'+(l==='ar'?'Ar':'En')];}</script>
-<script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const cfg=window.SCREENSTUDIO_SUPABASE||{};
-const btn=document.getElementById('logoutBtn');
-if(btn){
- const lang=localStorage.getItem('lang')||'en';
- btn.textContent=btn.dataset[lang==='ar'?'logoutAr':'logoutEn'];
- btn.addEventListener('click',async()=>{
-  btn.disabled=true;
-  try{if(cfg.url&&cfg.anonKey){const client=createClient(cfg.url,cfg.anonKey);await client.auth.signOut();}}
-  finally{location.replace('index.html');}
- });
-}
-</script>
 </body>
 </html>
