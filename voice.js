@@ -43,7 +43,7 @@ transcribeBtn.addEventListener('click',async()=>{
  try{
   const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(audioBlob)});
   const result=await ai('transcribe',{audio:base64,mimeType:audioBlob.type||'audio/webm'});
-  $('transcript').value=result.text||'';say('Transcription complete.');
+  $('transcript').value=result.text||'';say('Transcription complete. You can now create a summary or study pack.');
  }catch(e){say(e.message)}finally{transcribeBtn.disabled=false}
 });
 $('summary').addEventListener('click',async()=>{
@@ -51,11 +51,27 @@ $('summary').addEventListener('click',async()=>{
  $('summary').disabled=true;say('Creating summary…');
  try{const r=await ai('summarize',{text});$('summaryOut').textContent=r.text;say('Summary ready.')}catch(e){say(e.message)}finally{$('summary').disabled=false}
 });
+$('lectureNotes').addEventListener('click',async()=>{
+ const text=$('transcript').value.trim();
+ if(!text){say('Add or transcribe a lecture transcript first.');return}
+ $('lectureNotes').disabled=true;say('Building your lecture study pack…');
+ try{
+  const r=await ai('lecture-notes',{text});
+  $('lectureNotesOut').textContent=r.text||'No study notes were returned.';
+  say('Lecture study pack ready. You can copy or download it.');
+ }catch(e){say(e.message)}finally{$('lectureNotes').disabled=false}
+});
 $('translate').addEventListener('click',async()=>{
  const text=$('transcript').value.trim();if(!text){say('Add or transcribe a transcript first.');return}
  $('translate').disabled=true;say('Translating…');
  try{const r=await ai('translate',{text,language:$('language').value});$('translationOut').textContent=r.text;say('Translation ready.')}catch(e){say(e.message)}finally{$('translate').disabled=false}
 });
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const text=$(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(text);say('Copied to clipboard.')}catch{say('Clipboard access was unavailable.')}}));
-document.querySelectorAll('[data-download]').forEach(b=>b.addEventListener('click',()=>{const text=$(b.dataset.download).textContent;const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=b.dataset.download==='summaryOut'?'summary.txt':'translation.txt';a.click();URL.revokeObjectURL(a.href)}));
+document.querySelectorAll('[data-download]').forEach(b=>b.addEventListener('click',()=>{
+ const id=b.dataset.download,text=$(id).textContent;
+ const blob=new Blob([text],{type:'text/markdown;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download=id==='summaryOut'?'lecture-summary.md':id==='translationOut'?'lecture-translation.md':'lecture-study-pack.md';
+ a.click();URL.revokeObjectURL(a.href);
+}));
 })();

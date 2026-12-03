@@ -8,7 +8,7 @@
 <body>
 <header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav><a href="recorder.html">Screen recorder</a><a href="editor.html">Video editor</a></nav></header>
 <main class="wrap">
-<section class="intro"><p class="eyebrow">VOICE STUDIO</p><h1>Record. Transcribe. Understand.</h1><p>Capture your voice, turn audio into text, create concise summaries, and translate your transcript.</p></section>
+<section class="intro"><p class="eyebrow">VOICE STUDIO</p><h1>Record. Transcribe. Understand.</h1><p>Capture your voice, turn audio into text, create concise summaries, build lecture study packs, and translate your transcript.</p></section>
 <section class="panel">
 <h2>1. Record or upload audio</h2>
 <div class="controls"><button id="record" class="primary">Start recording</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><label class="upload">Choose audio file<input id="file" type="file" accept="audio/*"></label></div>
@@ -18,14 +18,16 @@
 </section>
 <section class="panel">
 <h2>2. Transcript</h2>
+<p class="helper">Transcribe a recording or paste your own lecture transcript below. You can edit it before generating notes.</p>
 <textarea id="transcript" rows="9" placeholder="Your transcript will appear here. You can also paste or edit text."></textarea>
-<div class="controls"><button id="summary" class="primary">Generate AI summary</button><select id="language" aria-label="Translation language"><option value="Arabic">Arabic</option><option value="English">English</option><option value="French">French</option><option value="Spanish">Spanish</option><option value="German">German</option><option value="Hindi">Hindi</option><option value="Turkish">Turkish</option></select><button id="translate">Translate transcript</button></div>
+<div class="controls"><button id="summary" class="primary">Generate AI summary</button><button id="lectureNotes" class="primary">Create lecture study pack</button><select id="language" aria-label="Translation language"><option value="Arabic">Arabic</option><option value="English">English</option><option value="French">French</option><option value="Spanish">Spanish</option><option value="German">German</option><option value="Hindi">Hindi</option><option value="Turkish">Turkish</option></select><button id="translate">Translate transcript</button></div>
 </section>
 <section class="outputs">
 <article class="panel"><div class="outhead"><h2>AI summary</h2><button data-copy="summaryOut">Copy</button></div><div id="summaryOut" class="output" aria-live="polite">Your summary will appear here.</div><button data-download="summaryOut" class="download">Download summary</button></article>
 <article class="panel"><div class="outhead"><h2>Translation</h2><button data-copy="translationOut">Copy</button></div><div id="translationOut" class="output" aria-live="polite">Your translation will appear here.</div><button data-download="translationOut" class="download">Download translation</button></article>
+<article class="panel study-panel"><div class="outhead"><h2>Lecture study pack</h2><button data-copy="lectureNotesOut">Copy</button></div><p class="helper">Beginner-friendly notes made from your lecture transcript.</p><div id="lectureNotesOut" class="output" aria-live="polite">Your study pack will appear here. It includes an overview, key concepts, definitions, examples, revision points, and a short quiz.</div><button data-download="lectureNotesOut" class="download">Download study pack</button></article>
 </section>
-<p class="privacy">Audio is sent to the configured AI provider only when you choose Transcribe. Do not record others without their consent. Recordings stay in this browser unless you download them.</p>
+<p class="privacy">Audio is sent to the configured AI provider only when you choose Transcribe. Do not record others without their consent. Recordings stay in this browser unless you download them. Add your AI provider key as a server-side environment variable; never put API keys in browser code.</p>
 </main>
 <script src="voice.js"></script>
 </body></html>

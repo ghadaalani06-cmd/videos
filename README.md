@@ -6,9 +6,30 @@ Recorder, video editor and meeting rooms. One small Node.js server (no dependenc
 then open http://localhost:8080 in Chrome or Edge. Open the same address in a second tab to try a meeting.
 (Camera, microphone and screen capture need HTTPS or localhost.)
 
-## Put it online so other people can join your meetings
-You need a host that runs Node.js and gives you HTTPS (Render, Railway, Fly.io, a VPS...). Upload this folder, set the start command to `node server.js` (or `npm start`) and open the address it gives you. A Dockerfile is included.
+## Voice Studio: AI transcription and lecture notes
 
+The Voice Studio is available at `/voice.html`. It supports microphone recording, audio upload, transcription, summaries, translation, and an AI-generated lecture study pack with:
+- Lecture overview and ordered topics
+- Key concepts and simple definitions
+- Step-by-step explanations
+- Examples (including code when present in the transcript)
+- Revision points and a five-question quiz
+
+For AI requests, deploy on Vercel (the repository includes `api/ai.js` and `vercel.json`) and add one of these environment variables in Project Settings → Environment Variables:
+
+- `GROQ_API_KEY` (recommended): uses Groq Whisper for transcription and GPT-OSS 20B for study notes, summaries, and translation.
+- `OPENAI_API_KEY` (alternative): retains the existing OpenAI transcription and chat-completion integration.
+
+Optional Groq model overrides:
+- `GROQ_TRANSCRIPTION_MODEL` (default: `whisper-large-v3-turbo`)
+- `GROQ_TEXT_MODEL` (default: `openai/gpt-oss-20b`)
+
+Get a Groq key at https://console.groq.com/keys. Keep API keys on the server as environment variables; never add them to browser JavaScript or commit them to Git.
+
+The free Groq plan has usage limits and may change. Large audio uploads can also exceed hosting request-body limits. For long lectures, split recordings into shorter audio files and transcribe them one at a time, then combine their transcripts for a course-wide study pack. Audio is sent to the selected provider only when the user starts transcription.
+
+## Put it online so other people can join your meetings
+You need a host that runs Node.js and gives you HTTPS (Render, Railway, Fly.io, a VPS...). Upload this folder, set the start command to `node server.js` (or `npm start`) and open the address it gives you. A Dockerfile is included. For the AI Voice Studio API route, use the included Vercel configuration or add an equivalent serverless route on your host.
 ### Easiest free option: Render
 1. Put this folder in a GitHub repository.
 2. Create a free account at render.com (no card needed), choose New > Blueprint and pick the repository. `render.yaml` is included.
