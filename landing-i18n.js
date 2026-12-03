@@ -88,6 +88,7 @@
     btn.textContent = isArabic ? 'English' : 'العربية';
     btn.setAttribute('aria-label', isArabic ? 'Switch to English' : 'التبديل إلى العربية');
     try { localStorage.setItem('lang', lang); } catch (_) {}
+    document.dispatchEvent(new CustomEvent('landinglanguagechange', { detail: { lang } }));
   }
   const btn = $('#langToggle');
   let initial = 'en';
