@@ -38,11 +38,12 @@ else{
    document.getElementById('welcome').textContent=ar?'مرحبًا، '+name:'Welcome, '+name;
    document.getElementById('sub').textContent=ar?'تم تسجيل الدخول. اختر أداة للبدء.':'You’re signed in. Choose a tool to get started.';
    document.querySelector('.eyebrow').textContent=ar?'مساحة الإبداع الخاصة بك':'YOUR CREATION WORKSPACE';
-   document.querySelectorAll('.dash-card h2').forEach((el,n)=>el.textContent=(ar?['مسجل الشاشة','غرفة الاجتماعات','محرر الفيديو']:['Screen Recorder','Meeting Room','Video Editor'])[n]);
-   document.querySelectorAll('.dash-card p').forEach((el,n)=>el.textContent=(ar?['سجّل الشاشة والكاميرا والميكروفون.','أنشئ غرفة وادعُ الآخرين وشارك تسميات الاجتماع.','قص مقاطع الفيديو وسجّل تعديلاتك.']:['Capture your screen, camera, and microphone.','Create a room, invite people, and share meeting captions.','Trim, cut, and polish your video recordings.'])[n]);
-   document.querySelectorAll('.dash-open').forEach((el,n)=>el.textContent=(ar?['فتح المسجل ←','فتح الاجتماعات ←','فتح المحرر ←']:['Open recorder →','Open meetings →','Open editor →'])[n]);
+   document.querySelectorAll('.dash-card h2').forEach((el,n)=>el.textContent=(ar?['مسجل الشاشة','غرفة الاجتماعات','محرر الفيديو','استوديو الصوت الذكي']:['Screen Recorder','Meeting Room','Video Editor','Voice Studio AI'])[n]);
+   document.querySelectorAll('.dash-card p').forEach((el,n)=>el.textContent=(ar?['سجّل الشاشة والكاميرا والميكروفون.','أنشئ غرفة وادعُ الآخرين وشارك تسميات الاجتماع.','قص مقاطع الفيديو وسجّل تعديلاتك.','فرّغ الصوت ولخّص المحاضرات وأنشئ حزمًا دراسية.']:['Capture your screen, camera, and microphone.','Create a room, invite people, and share meeting captions.','Trim, cut, and polish your video recordings.','Transcribe audio, summarize lectures, and create study packs.'])[n]);
+   document.querySelectorAll('.dash-open').forEach((el,n)=>el.textContent=(ar?['فتح المسجل ←','فتح الاجتماعات ←','فتح المحرر ←','فتح استوديو الصوت ←']:['Open recorder →','Open meetings →','Open editor →','Open Voice Studio →'])[n]);
    document.getElementById('langBtn').textContent=ar?'English':'العربية';document.getElementById('logoutBtn').textContent=ar?'تسجيل الخروج':'Sign out';try{localStorage.setItem('lang',ar?'ar':'en')}catch(_){}
   });
+  try{if(localStorage.getItem('lang')==='ar')document.getElementById('langBtn').click()}catch(_){}
  }
 }
 </script>
