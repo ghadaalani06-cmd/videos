@@ -22,6 +22,7 @@
   if (!guide) return;
   const main = page === 'room.html' ? document.querySelector('#lobby') : document.querySelector('main');
   if (!main) return;
+  const placement = page === 'room.html' ? main.parentNode : main;
   const storageKey = 'screenstudio-guide-hidden:' + page;
   const card = document.createElement('section');
   card.className = 'ux-guide';
@@ -54,6 +55,17 @@
     card.hidden = false; toggle.hidden = true;
     try { localStorage.removeItem(storageKey); } catch (_) {}
   });
-  main.prepend(toggle);
-  main.prepend(card);
+  if (page === 'room.html') {
+    placement.insertBefore(toggle, main);
+    placement.insertBefore(card, main);
+  } else {
+    main.prepend(toggle);
+    main.prepend(card);
+  }
+  if (page === 'voice.html') {
+    const transcript = document.getElementById('transcript');
+    const actions = ['summary','lectureNotes','translate'].map(id => document.getElementById(id)).filter(Boolean);
+    const syncActions = () => actions.forEach(button => { button.disabled = !transcript.value.trim(); });
+    if (transcript) { transcript.addEventListener('input', syncActions); syncActions(); }
+  }
 })();
