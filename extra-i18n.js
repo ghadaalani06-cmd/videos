@@ -38,7 +38,7 @@
         else el.textContent = values[i];
       }
     });
-    button.textContent = lang === 'ar' ? 'English' : 'العربية';
+    clean.textContent = lang === 'ar' ? 'English' : 'العربية';
     try { localStorage.setItem('lang',lang); } catch (_) {}
     if (page === 'dashboard.html') {
       const welcome = document.getElementById('welcome');
