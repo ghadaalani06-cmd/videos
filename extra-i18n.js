@@ -40,6 +40,7 @@
     });
     clean.textContent = lang === 'ar' ? 'English' : 'العربية';
     try { localStorage.setItem('lang',lang); } catch (_) {}
+    document.dispatchEvent(new Event('langchange'));
     if (page === 'dashboard.html') {
       const welcome = document.getElementById('welcome');
       if (welcome.dataset.userName) welcome.textContent = lang === 'ar' ? 'مرحبًا، '+welcome.dataset.userName : 'Welcome, '+welcome.dataset.userName;
