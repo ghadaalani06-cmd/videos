@@ -77,6 +77,14 @@
         if (Array.isArray(value)) els.forEach((el, i) => { if (value[i] !== undefined) el.innerHTML = value[i]; });
         else if (els[0]) els[0].innerHTML = value;
       }
+      const meetLink = $(' .hero-actions a[href="room.html"]'.trim());
+      const cameraLink = $(' .hero-actions a[href="camera.html"]'.trim());
+      if (meetLink) meetLink.textContent = 'اجتمع مع الآخرين';
+      if (cameraLink) cameraLink.textContent = 'استوديو الكاميرا';
+      const quickMeet = $('.quick-strip a[href="room.html"] b');
+      const quickCamera = $('.quick-strip a[href="camera.html"] b');
+      if (quickMeet) quickMeet.textContent = 'غرفة الاجتماعات';
+      if (quickCamera) quickCamera.textContent = 'استوديو الكاميرا';
       document.title = 'ScreenStudio — سجّل، اجتمع، أبدع';
       $('meta[name="description"]').content = 'سجّل شاشتك، واعقد الاجتماعات، وحرّر الفيديوهات في مساحة عمل واحدة.';
     } else {
