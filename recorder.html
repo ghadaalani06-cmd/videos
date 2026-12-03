@@ -10,38 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="recorder.css"><link rel="stylesheet" href="app-theme.css">
   <link rel="stylesheet" href="ux.css">
-</head><script>
-(() => {
-  const notice = document.getElementById("mobileNotice");
-
-  const isMobile =
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.maxTouchPoints > 1 &&
-      window.matchMedia("(max-width: 768px)").matches);
-
-  if (!isMobile || !notice) return;
-
-  const hasScreenCapture =
-    !!navigator.mediaDevices &&
-    typeof navigator.mediaDevices.getDisplayMedia === "function";
-
-  notice.hidden = false;
-
-  if (hasScreenCapture) {
-    notice.innerHTML = `
-      <strong>Mobile device detected</strong>
-      <p>Your browser may support screen recording.
-      If capture fails, try camera recording or another browser.</p>
-    `;
-  } else {
-    notice.innerHTML = `
-      <strong>Mobile device detected</strong>
-      <p>Screen recording is not supported by this browser.
-      Camera and microphone recording may still be available.</p>
-    `;
-  }
-})();
-</script>
+</head>
 <body data-title="title.recorder">
   <header class="top">
     <span class="tally" aria-hidden="true"></span>
