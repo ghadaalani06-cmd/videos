@@ -30,21 +30,38 @@ else{
  else{
   const user=data.session.user;
   const name=user.user_metadata?.full_name||user.email?.split('@')[0]||'there';
-  document.getElementById('welcome').textContent='Welcome, '+name;
-  document.getElementById('sub').textContent='You’re signed in. Choose a tool to get started.';
+  const welcome=document.getElementById('welcome');
+  welcome.dataset.userName=name;
+  const en={
+   eyebrow:'YOUR CREATION WORKSPACE',welcome:'Welcome, '+name,sub:'You’re signed in. Choose a tool to get started.',logout:'Sign out',
+   titles:['Camera Studio','Screen Recorder','Meeting Room','Video Editor','Face Recorder'],
+   descriptions:['Record with your phone camera or webcam and download your clips.','Capture your screen, camera, and microphone.','Create a room, invite people, and share meeting captions.','Trim, cut, and polish your video recordings.','Take face photos and record camera videos. Manage captures stored on this device.'],
+   opens:['Open Camera Studio →','Open recorder →','Open meetings →','Open editor →','Open face recorder →']
+  };
+  const ar={
+   eyebrow:'مساحة الإبداع الخاصة بك',welcome:'مرحبًا، '+name,sub:'تم تسجيل الدخول. اختر أداة للبدء.',logout:'تسجيل الخروج',
+   titles:['استوديو الكاميرا','مسجّل الشاشة','غرفة الاجتماعات','محرر الفيديو','مسجّل الوجه'],
+   descriptions:['سجّل بكاميرا هاتفك أو كاميرا الويب ونزّل مقاطعك.','سجّل الشاشة والكاميرا والميكروفون.','أنشئ غرفة وادعُ الآخرين وشارك تسميات الاجتماع.','قص تسجيلات الفيديو وحسّنها.','التقط صورًا وسجّل فيديو بالكاميرا وأدر اللقطات المحفوظة على هذا الجهاز.'],
+   opens:['فتح استوديو الكاميرا ←','فتح المسجّل ←','فتح الاجتماعات ←','فتح المحرر ←','فتح مسجّل الوجه ←']
+  };
+  function apply(lang){
+   const d=lang==='ar'?ar:en;
+   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+   document.querySelector('.dash-head .eyebrow').textContent=d.eyebrow;
+   welcome.textContent=d.welcome;document.getElementById('sub').textContent=d.sub;
+   document.getElementById('logoutBtn').textContent=d.logout;
+   document.querySelectorAll('.dash-card').forEach((card,i)=>{
+    card.querySelector('h2').textContent=d.titles[i];
+    card.querySelector('p').textContent=d.descriptions[i];
+    card.querySelector('.dash-open').textContent=d.opens[i];
+   });
+   document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
+   try{localStorage.setItem('lang',lang)}catch(_){}
+  }
+  let lang='en';try{lang=localStorage.getItem('lang')||((navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en')}catch(_){}
+  apply(lang);
+  document.getElementById('langBtn').addEventListener('click',()=>apply(document.documentElement.lang==='ar'?'en':'ar'));
   document.getElementById('logoutBtn').addEventListener('click',async()=>{await client.auth.signOut();location.replace('index.html')});
-  let ar=false;
-  document.getElementById('langBtn').addEventListener('click',()=>{
-   ar=!ar;document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
-   document.getElementById('welcome').textContent=ar?'مرحبًا، '+name:'Welcome, '+name;
-   document.getElementById('sub').textContent=ar?'تم تسجيل الدخول. اختر أداة للبدء.':'You’re signed in. Choose a tool to get started.';
-   document.querySelector('.eyebrow').textContent=ar?'مساحة الإبداع الخاصة بك':'YOUR CREATION WORKSPACE';
-   document.querySelectorAll('.dash-card h2').forEach((el,n)=>el.textContent=(ar?['مسجل الشاشة','غرفة الاجتماعات','محرر الفيديو','مسجل الوجه']:['Screen Recorder','Meeting Room','Video Editor','Face Recorder'])[n]);
-   document.querySelectorAll('.dash-card p').forEach((el,n)=>el.textContent=(ar?['سجّل الشاشة والكاميرا والميكروفون.','أنشئ غرفة وادعُ الآخرين وشارك تسميات الاجتماع.','قص مقاطع الفيديو وسجّل تعديلاتك.','التقط صور الوجه وسجّل فيديوهات الكاميرا وأدر التسجيلات على هذا الجهاز.']:['Capture your screen, camera, and microphone.','Create a room, invite people, and share meeting captions.','Trim, cut, and polish your video recordings.','Take face photos and record camera videos. Manage captures stored on this device.'])[n]);
-   document.querySelectorAll('.dash-open').forEach((el,n)=>el.textContent=(ar?['فتح المسجل ←','فتح الاجتماعات ←','فتح المحرر ←','فتح مسجل الوجه ←']:['Open recorder →','Open meetings →','Open editor →','Open face recorder →'])[n]);
-   document.getElementById('langBtn').textContent=ar?'English':'العربية';document.getElementById('logoutBtn').textContent=ar?'تسجيل الخروج':'Sign out';
-  });
  }
 }
-</script><script src="extra-i18n.js"></script>
-</body></html>
+</script></body></html>
