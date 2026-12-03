@@ -1,4 +1,4 @@
-name: Public beta security checks
+name: ScreenStudio UX checks
 
 on:
   pull_request:
