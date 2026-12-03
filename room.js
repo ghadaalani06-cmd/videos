@@ -562,6 +562,9 @@ function finishRec() {
   if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
   recBlobUrl = URL.createObjectURL(blob);
   $('recDownload').href = recBlobUrl;
+  const player = $('recPlayer');
+  player.src = recBlobUrl;
+  player.load();
   $('recDownload').download = fileBase() + '.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
   $('recResult').hidden = false;
   toast(t('room.rec.ready'));
