@@ -54,7 +54,7 @@ $('stop').addEventListener('click',()=>{
  if(recorder&&recorder.state!=='inactive')recorder.stop();
  $('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';
 });
-$('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){if(f.size>15*1024*1024){say('Choose an audio file smaller than 15 MB.');return}setAudio(f);say('Audio file ready: '+f.name)}});
+$('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){if(f.size>3*1024*1024){say('Choose an audio file smaller than 3 MB.');return}setAudio(f);say('Audio file ready: '+f.name)}});
 $('downloadAudio').addEventListener('click',()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=audioUrl;a.download='voice-recording.'+((audioBlob.type.includes('mp4'))?'m4a':'webm');a.click()});
 async function ai(action,extra={}){
  if(!supabase) throw new Error('Authentication is not configured. Please contact support.');
