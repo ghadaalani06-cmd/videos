@@ -32,7 +32,7 @@
       const el = document.querySelector(sel);
       if (el) {
         if (page === 'camera.html' && sel === '#cameraSelect option') el.textContent = values[i];
-        else if (page === 'camera.html' && sel === '.placeholder') el.innerHTML = '<b>'+values[i]+'</b>'+values[i+1];
+        else if (page === 'camera.html' && sel === '.placeholder') el.textContent = values[i];
         else if (page === 'camera.html' && sel === '.switch') el.lastChild.textContent = ' '+values[i];
         else if ((page === 'camera.html' && sel.startsWith('aside .hint')) || (page === 'face-recorder.html' && sel === '.face-note')) el.textContent = values[i];
         else el.textContent = values[i];
