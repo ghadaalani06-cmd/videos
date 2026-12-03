@@ -2,7 +2,26 @@
 const $ = id => document.getElementById(id);
 const status = $('status'), player = $('player'), transcribeBtn = $('transcribe');
 let recorder = null, stream = null, chunks = [], audioBlob = null, audioUrl = null, paused = false;
-function say(s){status.textContent=s}
+function say(s){
+ const ar=window.VOICE_LANG?.()==='ar';
+ const messages={
+ 'Recording ready. Play it back or transcribe it.':'اكتمل التسجيل. استمع إليه أو حوّله إلى نص.',
+ 'Recording…':'جارٍ التسجيل…','Recording paused.':'تم إيقاف التسجيل مؤقتًا.',
+ 'Audio recording is not supported in this browser.':'تسجيل الصوت غير مدعوم في هذا المتصفح.',
+ 'Could not start microphone recording.':'تعذّر بدء التسجيل من الميكروفون.',
+ 'Transcribing audio… this may take a little while.':'جارٍ تفريغ الصوت إلى نص… قد يستغرق ذلك بعض الوقت.',
+ 'Transcription complete. You can now create a summary or study pack.':'اكتمل التفريغ. يمكنك الآن إنشاء ملخص أو حزمة دراسية.',
+ 'Add or transcribe a transcript first.':'أضف نصًا أو فرّغ تسجيلًا أولًا.',
+ 'Creating summary…':'جارٍ إنشاء الملخص…','Summary ready.':'الملخص جاهز.',
+ 'Add or transcribe a lecture transcript first.':'أضف نص المحاضرة أو فرّغ تسجيلًا أولًا.',
+ 'Building your lecture study pack…':'جارٍ إعداد الحزمة الدراسية للمحاضرة…',
+ 'No study notes were returned.':'لم يتم إرجاع ملاحظات دراسية.',
+ 'Lecture study pack ready. You can copy or download it.':'الحزمة الدراسية جاهزة. يمكنك نسخها أو تنزيلها.',
+ 'Translating…':'جارٍ الترجمة…','Translation ready.':'اكتملت الترجمة.',
+ 'Copied to clipboard.':'تم النسخ إلى الحافظة.','Clipboard access was unavailable.':'تعذّر الوصول إلى الحافظة.'
+ };
+ status.textContent=ar?(messages[s]||s):s;
+}
 function setAudio(blob){
  audioBlob=blob;
  if(audioUrl) URL.revokeObjectURL(audioUrl);
@@ -23,8 +42,8 @@ $('record').addEventListener('click',async()=>{
 });
 $('pause').addEventListener('click',()=>{
  if(!recorder)return;
- if(!paused){recorder.pause();paused=true;$('pause').textContent='Resume';say('Recording paused.')}
- else{recorder.resume();paused=false;$('pause').textContent='Pause';say('Recording…')}
+ if(!paused){recorder.pause();paused=true;$('pause').textContent=window.VOICE_T?.('Resume','استئناف')||'Resume';say('Recording paused.')}
+ else{recorder.resume();paused=false;$('pause').textContent=window.VOICE_T?.('Pause','إيقاف مؤقت')||'Pause';say('Recording…')}
 });
 $('stop').addEventListener('click',()=>{
  if(recorder&&recorder.state!=='inactive')recorder.stop();
