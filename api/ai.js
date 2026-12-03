@@ -84,7 +84,11 @@ Do not claim that the notes include content that is absent from the transcript.`
         instruction = 'Translate the following text into ' + String(body.language || 'English').slice(0, 40) + '. Preserve meaning, names, and formatting.';
       }
 
-      if (action !== 'translate' && String(body.outputLanguage || '').toLowerCase().startsWith('ar')) {\n        instruction += '\\n\\nWrite the entire response in clear, natural Arabic. Keep technical terms in Arabic and include the English term in parentheses when useful.';\n      }\n\n      const model = useGroq
+      if (action !== 'translate' && String(body.outputLanguage || '').toLowerCase().startsWith('ar')) {
+        instruction += '\n\nWrite the entire response in clear, natural Arabic. Keep technical terms in Arabic and include the English term in parentheses when useful.';
+      }
+
+      const model = useGroq
         ? (process.env.GROQ_TEXT_MODEL || 'openai/gpt-oss-20b')
         : 'gpt-4o-mini';
 
