@@ -49,6 +49,7 @@
     });
   }
   $('langBtn').addEventListener('click',()=>{const ar=document.documentElement.lang!=='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';$('langBtn').textContent=ar?'English':'العربية';document.querySelector('.face-heading h1').textContent=ar?'مسجل الوجه':'Face Recorder';document.querySelector('.face-heading p').textContent=ar?'التقط صورة أو سجّل فيديو باستخدام الكاميرا.':'Capture a portrait photo or record a video with your camera.'});
+  document.addEventListener('langchange',()=>{if(db)renderGallery();if(stream)$('start-camera').textContent=document.documentElement.lang==='ar'?'إعادة تشغيل الكاميرا':'Restart camera'});
   window.addEventListener('pagehide',()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();stopCamera()});
   openDB().then(async value=>{db=value;await renderGallery()}).catch(err=>status('Local capture storage is unavailable: '+err.message));
 })();
