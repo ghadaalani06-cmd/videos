@@ -9,4 +9,7 @@
 <div class="room-row"><input id="room" placeholder="Enter meeting room name or link" data-i18n-ph="meet.page.room" autocomplete="off"><button class="ghost" id="copy" disabled data-i18n="meet.page.copy">Copy invite link</button></div><p id="status" class="msg" role="status"></p>
 <div class="note"><strong data-i18n="meet.page.privacy">Privacy & capabilities</strong><br><span data-i18n="meet.page.privacyText">Camera and microphone permissions are requested by the meeting provider when you join. For private or production use, deploy your own Jitsi/LiveKit service and configure authentication. The meeting service is not hosted by this extension.</span></div>
 <p><a class="nav" href="index.html" data-i18n="meet.page.back">← Back to recorder</a></p></main>
-<script src="meet.js"></script><script src="i18n.js"></script><script src="app-ui.js"></script></body></html>
+<script src="meet.js"></script><script src="i18n.js"></script><script src="app-ui.js"></script>
+  <script src="auth-config.js"></script>
+  <script type="module" src="auth-guard.js"></script>
+</body></html>

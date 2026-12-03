@@ -4,6 +4,16 @@ const IS_EXT = location.protocol === 'chrome-extension:';
 let BASE = '';
 try { BASE = localStorage.getItem('serverUrl') || ''; } catch (_) {}
 const api = (p) => BASE.replace(/\/+$/, '') + p;
+let authClientPromise;
+async function getAccessToken() {
+  const cfg = window.SCREENSTUDIO_SUPABASE || {};
+  if (!cfg.url || !cfg.anonKey) throw new Error('Authentication is not configured.');
+  if (!authClientPromise) authClientPromise = import('https://esm.sh/@supabase/supabase-js@2').then(({createClient}) => createClient(cfg.url, cfg.anonKey));
+  const client = await authClientPromise;
+  const {data,error} = await client.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Please sign in again to join a meeting.');
+  return data.session.access_token;
+}
 const pad = (n) => String(n).padStart(2, '0');
 const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`; };
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
@@ -108,7 +118,10 @@ $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joi
 
 // ---------- signaling ----------
 async function post(body) {
-  try { await fetch(api('/api/send'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: roomId, from: myId, ...body }) }); } catch (_) {}
+  try {
+    const token = await getAccessToken();
+    await fetch(api('/api/send'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ room: roomId, from: myId, ...body }) });
+  } catch (error) { toast(error.message || 'Meeting message could not be sent.'); }
 }
 const sendTo = (to, type, payload) => post({ to, type, payload });
 const broadcastMsg = (type, payload) => post({ type, payload });
@@ -118,9 +131,16 @@ async function enterRoom(id) {
   try { localStorage.setItem('userName', myName); } catch (_) {}
   if (!(await checkServer())) { $('serverBox').hidden = false; $('serverNote').textContent = t('room.server.bad'); $('serverNote').hidden = false; return; }
   try { const c = await (await fetch(api('/api/config'))).json(); if (c.iceServers) cfg = c; } catch (_) {}
+  let token, ticketResponse, ticketData;
+  try {
+    token = await getAccessToken();
+    ticketResponse = await fetch(api('/api/events-ticket'), { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    ticketData = await ticketResponse.json();
+    if (!ticketResponse.ok || !ticketData.ticket) throw new Error(ticketData.error || 'Could not authorize meeting access.');
+  } catch (error) { toast(error.message || 'Please sign in to join meetings.'); return; }
   roomId = id; myId = rand(12); joinTime = Date.now(); captionLines = []; items = []; seenNames = new Set([myName]);
   $('lobbyVideo').srcObject = null;
-  es = new EventSource(api(`/api/events?room=${encodeURIComponent(id)}&peer=${myId}&name=${encodeURIComponent(myName)}`));
+  es = new EventSource(api(`/api/events?room=${encodeURIComponent(id)}&peer=${myId}&name=${encodeURIComponent(myName)}&ticket=${encodeURIComponent(ticketData.ticket)}`));
   es.addEventListener('welcome', (e) => {
     const { peers: existing } = JSON.parse(e.data);
     if (!inCall) showCall();
