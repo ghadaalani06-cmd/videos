@@ -27,6 +27,10 @@
     const values = data[lang];
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    if (page === 'camera.html') {
+      document.title = lang === 'ar' ? 'استوديو الكاميرا · ScreenStudio' : 'Camera Studio · ScreenStudio';
+      clean.setAttribute('aria-label', lang === 'ar' ? 'التبديل إلى الإنجليزية' : 'Switch to Arabic');
+    }
     selectors.forEach((sel,i) => {
       if (!sel) return;
       const el = document.querySelector(sel);
