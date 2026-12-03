@@ -19,3 +19,5 @@ body[data-theme="light"] .caption{background:#ffffffd9;color:#24324d}
 html[dir="rtl"] body{direction:rtl}
 html[dir="rtl"] .topbar,html[dir="rtl"] .layout,html[dir="rtl"] .lobby-card{direction:rtl}
 html[dir="rtl"] .readout,html[dir="rtl"] .transport{direction:rtl}
+/* Bilingual ScreenStudio wordmark */
+.brand::after{content:"ستوديو الشاشة";display:inline-block;margin-inline-start:8px;font:600 .72em/1.2 system-ui,sans-serif;letter-spacing:0;color:#b8a9ff;vertical-align:middle;white-space:nowrap}
