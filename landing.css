@@ -22,3 +22,6 @@ html[dir="rtl"] .hero-actions,html[dir="rtl"] .trust-line{flex-direction:row-rev
 html[dir="rtl"] .feature-large{direction:rtl}
 html[dir="rtl"] .quick-strip>a{direction:rtl;text-align:right}
 html[data-theme="light"] .lang-toggle{background:#fff;color:#25314a;border-color:#d5deec}
+
+/* Bilingual ScreenStudio wordmark */
+.brand::after{content:"ستوديو الشاشة";display:inline-block;margin-inline-start:8px;font:600 .72em/1.2 system-ui,sans-serif;letter-spacing:0;color:#b8a9ff;vertical-align:middle;white-space:nowrap}
