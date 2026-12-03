@@ -8,7 +8,7 @@
   const save=record=>transact('readwrite',s=>s.put(record));
   const remove=id=>transact('readwrite',s=>s.delete(id));
   const fmt=d=>new Date(d).toLocaleString();
-  function status(message){const ar=document.documentElement.lang==='ar';const map={'Camera is ready. Choose photo or video.':'الكاميرا جاهزة. اختر صورة أو فيديو.','Camera is still starting. Try again in a moment.':'الكاميرا قيد التشغيل. حاول مرة أخرى بعد لحظة.','Photo saved on this device.':'تم حفظ الصورة على هذا الجهاز.','Video saved on this device.':'تم حفظ الفيديو على هذا الجهاز.','Recording video…':'جارٍ تسجيل الفيديو…'};$('face-status').textContent=ar?(map[message]||message.replace('Could not access camera: ','تعذّر الوصول إلى الكاميرا: ').replace('Local capture storage is unavailable: ','التخزين المحلي غير متاح: ')):message}
+  function status(message){const el=$('face-status');el.dataset.en=message;const ar=document.documentElement.lang==='ar';const map={'Camera is ready. Choose photo or video.':'الكاميرا جاهزة. اختر صورة أو فيديو.','Camera is still starting. Try again in a moment.':'الكاميرا قيد التشغيل. حاول مرة أخرى بعد لحظة.','Photo saved on this device.':'تم حفظ الصورة على هذا الجهاز.','Video saved on this device.':'تم حفظ الفيديو على هذا الجهاز.','Recording video…':'جارٍ تسجيل الفيديو…'};$('face-status').textContent=ar?(map[message]||message.replace('Could not access camera: ','تعذّر الوصول إلى الكاميرا: ').replace('Local capture storage is unavailable: ','التخزين المحلي غير متاح: ')):message}
   async function startCamera(){
     stopCamera();
     try{
@@ -49,7 +49,7 @@
     });
   }
   $('langBtn').addEventListener('click',()=>{const ar=document.documentElement.lang!=='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';$('langBtn').textContent=ar?'English':'العربية';document.querySelector('.face-heading h1').textContent=ar?'مسجل الوجه':'Face Recorder';document.querySelector('.face-heading p').textContent=ar?'التقط صورة أو سجّل فيديو باستخدام الكاميرا.':'Capture a portrait photo or record a video with your camera.'});
-  document.addEventListener('langchange',()=>{if(db)renderGallery();if(stream)$('start-camera').textContent=document.documentElement.lang==='ar'?'إعادة تشغيل الكاميرا':'Restart camera'});
+  document.addEventListener('langchange',()=>{if($('face-status').dataset.en)status($('face-status').dataset.en);if(db)renderGallery();if(stream)$('start-camera').textContent=document.documentElement.lang==='ar'?'إعادة تشغيل الكاميرا':'Restart camera'});
   window.addEventListener('pagehide',()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();stopCamera()});
   openDB().then(async value=>{db=value;await renderGallery()}).catch(err=>status('Local capture storage is unavailable: '+err.message));
 })();
