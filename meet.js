@@ -7,7 +7,7 @@ const messages={
   enter:['Enter a room name or meeting link first.','أدخل اسم غرفة الاجتماع أو رابطها أولًا.'],
   copied:['Invite link copied.','تم نسخ رابط الدعوة.']
 };
-function say(key, fallback){const ar=document.documentElement.lang==='ar';statusEl.textContent=messages[key]?messages[key][ar?1:0]:fallback;}
+function say(key, fallback){statusEl.dataset.message=key;const ar=document.documentElement.lang==='ar';statusEl.textContent=messages[key]?messages[key][ar?1:0]:fallback;}
 function roomName(){return 'screenrec-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');}
 function normalizeRoom(value){let v=value.trim();if(!v)return '';try{const u=new URL(v);if(u.hostname==='meet.jit.si')return u.pathname.split('/').filter(Boolean)[0]||'';}catch(_){}return v.replace(/[^a-zA-Z0-9_-]/g,'');}
 function invite(room){return 'https://meet.jit.si/'+encodeURIComponent(room);}
