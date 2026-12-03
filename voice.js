@@ -1,3 +1,8 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const cfg = window.SCREENSTUDIO_SUPABASE || {};
+const supabase = cfg.url && cfg.anonKey ? createClient(cfg.url, cfg.anonKey) : null;
+
 (() => {
 const $ = id => document.getElementById(id);
 const status = $('status'), player = $('player'), transcribeBtn = $('transcribe');
@@ -49,11 +54,15 @@ $('stop').addEventListener('click',()=>{
  if(recorder&&recorder.state!=='inactive')recorder.stop();
  $('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';
 });
-$('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){setAudio(f);say('Audio file ready: '+f.name)}});
+$('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){if(f.size>3*1024*1024){say('Choose an audio file smaller than 3 MB.');return}setAudio(f);say('Audio file ready: '+f.name)}});
 $('downloadAudio').addEventListener('click',()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=audioUrl;a.download='voice-recording.'+((audioBlob.type.includes('mp4'))?'m4a':'webm');a.click()});
 async function ai(action,extra={}){
- const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
+ if(!supabase) throw new Error('Authentication is not configured. Please contact support.');
+ const { data: { session }, error } = await supabase.auth.getSession();
+ if(error || !session?.access_token) throw new Error('Please sign in again to use Voice Studio.');
+ const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...extra})});
  const data=await res.json().catch(()=>({}));
+ if(res.status===401){await supabase.auth.signOut();location.assign('auth.html?next=voice.html');}
  if(!res.ok)throw new Error(data.error||'AI request failed');return data;
 }
 transcribeBtn.addEventListener('click',async()=>{
