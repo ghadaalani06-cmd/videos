@@ -51,10 +51,17 @@ $('stop').addEventListener('click',()=>{
 });
 $('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){setAudio(f);say('Audio file ready: '+f.name)}});
 $('downloadAudio').addEventListener('click',()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=audioUrl;a.download='voice-recording.'+((audioBlob.type.includes('mp4'))?'m4a':'webm');a.click()});
+let authClientPromise;
 async function ai(action,extra={}){
- const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
- const data=await res.json().catch(()=>({}));
- if(!res.ok)throw new Error(data.error||'AI request failed');return data;
+ const cfg=window.SCREENSTUDIO_SUPABASE||{};
+ if(!cfg.url||!cfg.anonKey)throw new Error('Sign in is required to use AI features.');
+ if(!authClientPromise)authClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>createClient(cfg.url,cfg.anonKey));
+ const client=await authClientPromise;
+ const {data,error}=await client.auth.getSession();
+ if(error||!data.session?.access_token)throw new Error('Your session expired. Please sign in again.');
+ const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({action,...extra})});
+ const result=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(result.error||'AI request failed');return result;
 }
 transcribeBtn.addEventListener('click',async()=>{
  if(!audioBlob)return;
@@ -62,7 +69,7 @@ transcribeBtn.addEventListener('click',async()=>{
  try{
   const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(audioBlob)});
   const result=await ai('transcribe',{audio:base64,mimeType:audioBlob.type||'audio/webm'});
-  $('transcript').value=result.text||'';say('Transcription complete. You can now create a summary or study pack.');
+  $('transcript').value=result.text||'';$('transcript').dispatchEvent(new Event('input',{bubbles:true}));say('Transcription complete. You can now create a summary or study pack.');
  }catch(e){say(e.message)}finally{transcribeBtn.disabled=false}
 });
 $('summary').addEventListener('click',async()=>{

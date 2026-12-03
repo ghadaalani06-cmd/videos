@@ -1,0 +1,26 @@
+name: Public beta security checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [security/public-beta-auth]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server-side JavaScript
+        run: |
+          node --check server.js
+          node --check api/ai.js
+      - name: Check browser JavaScript
+        run: |
+          node --check room.js
+          node --check voice.js
+          node --input-type=module --check < auth.js
+          node --input-type=module --check < auth-guard.js
