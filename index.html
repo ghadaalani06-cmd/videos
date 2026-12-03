@@ -90,19 +90,31 @@
   <script src="pwa.js"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
-    document.getElementById('menuBtn').addEventListener('click', () => document.querySelector('.nav-links').classList.toggle('open'));
+    const menuButton = document.getElementById('menuBtn');
+    const navLinks = document.querySelector('.nav-links');
+    menuButton.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      menuButton.setAttribute('aria-expanded', String(open));
+      menuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    });
+    navLinks.addEventListener('click', (event) => {
+      if (event.target.closest('a')) { navLinks.classList.remove('open'); menuButton.setAttribute('aria-expanded', 'false'); }
+    });
     const themeButton = document.getElementById('themeToggle');
     function applyTheme(theme) {
       document.documentElement.dataset.theme = theme;
       const light = theme === 'light';
-      themeButton.innerHTML = light ? '🌙 <span>Dark</span>' : '☀️ <span>Light</span>';
+      const ar = document.documentElement.lang === 'ar';
+      themeButton.innerHTML = light ? (ar ? '🌙 <span>داكن</span>' : '🌙 <span>Dark</span>') : (ar ? '☀️ <span>فاتح</span>' : '☀️ <span>Light</span>');
       themeButton.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
-      themeButton.title = light ? 'Switch to dark mode' : 'Switch to light mode';
+      themeButton.title = ar ? (light ? 'التبديل إلى الوضع الداكن' : 'التبديل إلى الوضع الفاتح') : (light ? 'Switch to dark mode' : 'Switch to light mode');
+      themeButton.setAttribute('aria-label', themeButton.title);
       document.querySelector('meta[name="theme-color"]').content = light ? '#f5f7fc' : '#090d1b';
     }
     let savedTheme = 'dark';
     try { savedTheme = localStorage.getItem('screenstudio-theme') || 'dark'; } catch (_) {}
     applyTheme(savedTheme);
+    document.addEventListener('landinglanguagechange', () => applyTheme(document.documentElement.dataset.theme || 'dark'));
     themeButton.addEventListener('click', () => {
       const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
       applyTheme(next);
