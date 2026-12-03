@@ -10,7 +10,7 @@
   <script type="module" src="auth-guard.js"></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav class="tool-nav" aria-label="All ScreenStudio tools"><a class="nav" href="index.html">Home</a><a class="nav" href="dashboard.html">Dashboard</a><a class="nav" href="recorder.html">Screen Recorder</a><a class="nav" href="room.html">Meeting Room</a><a class="nav" href="meet.html">Meetings</a><a class="nav" href="editor.html">Video Editor</a><a class="nav" href="voice.html">Voice Studio AI</a><a class="nav" href="face-recorder.html">Face Recorder</a></nav></header>
+<header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav class="tool-nav" aria-label="All ScreenStudio tools"><a class="nav" href="index.html">Home</a><a class="nav" href="dashboard.html">Dashboard</a><a class="nav" href="recorder.html">Screen Recorder</a><a class="nav" href="room.html">Meeting Room</a><a class="nav" href="meet.html">Meetings</a><a class="nav" href="editor.html">Video Editor</a><a class="nav" href="voice.html">Voice Studio AI</a><a class="nav" href="face-recorder.html">Face Recorder</a><button class="nav" id="langBtn" type="button">العربية</button></nav></header>
 <main class="wrap">
 <section class="intro"><div class="eyebrow">Personal video capture</div><h1>Camera Studio</h1><p>Record yourself with your phone or computer camera. Switch between front and rear cameras, preview your clip, and download it to your device.</p></section>
 <div class="layout">
@@ -57,4 +57,5 @@ window.addEventListener('beforeunload',()=>{if(blobUrl)URL.revokeObjectURL(blobU
 if(!supported())say('This browser does not support camera recording. Try a recent mobile or desktop browser over HTTPS.');
 })();
 </script>
+<script src="extra-i18n.js"></script>
 </body></html>
