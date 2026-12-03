@@ -21,3 +21,5 @@ html[dir="rtl"] .hero-actions,html[dir="rtl"] .trust-line{flex-direction:row-rev
 html[dir="rtl"] .feature-large{direction:rtl}
 html[dir="rtl"] .quick-strip>a{direction:rtl;text-align:right}
 html[data-theme="light"] .lang-toggle{background:#fff;color:#25314a;border-color:#d5deec}
+
+html[dir="rtl"] body{direction:rtl}html[dir="rtl"] .site-nav,html[dir="rtl"] .nav-links,html[dir="rtl"] .hero-actions,html[dir="rtl"] .quick-strip,html[dir="rtl"] .site-footer{direction:rtl}html[dir="rtl"] .hero-copy,html[dir="rtl"] .section-heading,html[dir="rtl"] .feature-card,html[dir="rtl"] .steps-inner,html[dir="rtl"] .faq{text-align:right}html[dir="rtl"] .feature-card a,html[dir="rtl"] .site-footer>div a{direction:rtl}
