@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="voice.css"><link rel="stylesheet" href="app-theme.css">
 </head>
 <body>
-<header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav><a href="index.html">← Back to landing page</a><a href="recorder.html">Screen recorder</a><a href="editor.html">Video editor</a></nav></header>
+<header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav><a href="index.html" data-en="← Back to landing page" data-ar="← العودة إلى الصفحة الرئيسية">← Back to landing page</a><a href="recorder.html" data-en="Screen recorder" data-ar="مسجّل الشاشة">Screen recorder</a><a href="editor.html" data-en="Video editor" data-ar="محرر الفيديو">Video editor</a><button id="voiceLang" type="button" class="lang-btn">العربية</button></nav></header>
 <main class="wrap">
 <section class="intro"><p class="eyebrow">VOICE STUDIO</p><h1>Record. Transcribe. Understand.</h1><p>Capture your voice, turn audio into text, create concise summaries, build lecture study packs, and translate your transcript.</p></section>
 <section class="panel">
@@ -29,5 +29,5 @@
 </section>
 <p class="privacy">Audio is sent to the configured AI provider only when you choose Transcribe. Do not record others without their consent. Recordings stay in this browser unless you download them. Add your AI provider key as a server-side environment variable; never put API keys in browser code.</p>
 </main>
-<script src="voice.js"></script>
+<script src="voice-i18n.js"></script><script src="voice.js"></script>
 </body></html>
