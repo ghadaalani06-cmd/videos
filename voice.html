@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1226"><title>Voice Studio · ScreenStudio</title>
+<link rel="stylesheet" href="voice.css"><link rel="stylesheet" href="app-theme.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="index.html">● Screen<span>Studio</span></a><nav><a href="recorder.html">Screen recorder</a><a href="editor.html">Video editor</a></nav></header>
+<main class="wrap">
+<section class="intro"><p class="eyebrow">VOICE STUDIO</p><h1>Record. Transcribe. Understand.</h1><p>Capture your voice, turn audio into text, create concise summaries, and translate your transcript.</p></section>
+<section class="panel">
+<h2>1. Record or upload audio</h2>
+<div class="controls"><button id="record" class="primary">Start recording</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><label class="upload">Choose audio file<input id="file" type="file" accept="audio/*"></label></div>
+<p id="status" role="status" aria-live="polite">Allow microphone access when prompted, or choose an audio file.</p>
+<audio id="player" controls hidden></audio>
+<div class="controls"><button id="transcribe" class="primary" disabled>Transcribe audio</button><button id="downloadAudio" disabled>Download audio</button></div>
+</section>
+<section class="panel">
+<h2>2. Transcript</h2>
+<textarea id="transcript" rows="9" placeholder="Your transcript will appear here. You can also paste or edit text."></textarea>
+<div class="controls"><button id="summary" class="primary">Generate AI summary</button><select id="language" aria-label="Translation language"><option value="Arabic">Arabic</option><option value="English">English</option><option value="French">French</option><option value="Spanish">Spanish</option><option value="German">German</option><option value="Hindi">Hindi</option><option value="Turkish">Turkish</option></select><button id="translate">Translate transcript</button></div>
+</section>
+<section class="outputs">
+<article class="panel"><div class="outhead"><h2>AI summary</h2><button data-copy="summaryOut">Copy</button></div><div id="summaryOut" class="output" aria-live="polite">Your summary will appear here.</div><button data-download="summaryOut" class="download">Download summary</button></article>
+<article class="panel"><div class="outhead"><h2>Translation</h2><button data-copy="translationOut">Copy</button></div><div id="translationOut" class="output" aria-live="polite">Your translation will appear here.</div><button data-download="translationOut" class="download">Download translation</button></article>
+</section>
+<p class="privacy">Audio is sent to the configured AI provider only when you choose Transcribe. Do not record others without their consent. Recordings stay in this browser unless you download them.</p>
+</main>
+<script src="voice.js"></script>
+</body></html>
