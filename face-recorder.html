@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d1b"><title>Face Recorder · ScreenStudio</title>
+<link rel="icon" href="icons/icon32.png"><link rel="stylesheet" href="landing.css"><link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="app-theme.css">
+<link rel="stylesheet" href="face-recorder.css">
+</head>
+<body>
+<nav class="site-nav"><a class="brand" href="dashboard.html"><span class="brand-mark">●</span> Screen<span>Studio</span></a><div class="face-nav"><a class="face-back" href="dashboard.html">← Dashboard</a><button class="face-back" id="langBtn" type="button">العربية</button></div></nav>
+<main class="face-wrap">
+<header class="face-heading"><div class="eyebrow">CAMERA STUDIO</div><h1>Face Recorder</h1><p>Capture a portrait photo or record a video with your camera.</p></header>
+<section class="face-layout">
+<div class="face-panel">
+<div class="face-preview"><video id="camera" autoplay muted playsinline></video><div id="camera-placeholder" class="face-placeholder"><span>◎</span><strong>Your camera preview</strong><small>Start the camera to begin</small></div><span id="rec-indicator" class="rec-indicator hidden">● REC <b id="record-time">00:00</b></span></div>
+<div class="face-controls"><button class="face-button primary" id="start-camera">Start camera</button><button class="face-button" id="switch-camera" disabled>↻ Switch camera</button><button class="face-button" id="take-photo" disabled>◎ Take photo</button><button class="face-button record" id="start-record" disabled>● Record video</button><button class="face-button stop hidden" id="stop-record">Stop recording</button></div>
+<p id="face-status" class="face-status" role="status">Camera is off.</p>
+<div class="face-note"><strong>Privacy:</strong> Photos and videos are saved in this browser on this device. Nothing is uploaded to an account or server by this feature. Use the delete controls to remove saved captures.</div>
+</div>
+<aside class="face-panel gallery-panel"><div class="gallery-head"><div><h2>Your captures</h2><p>Saved locally on this device</p></div><span id="capture-count" class="capture-count">0</span></div><div id="capture-gallery" class="capture-gallery"><div class="gallery-empty">Your photos and videos will appear here.</div></div></aside>
+</section>
+</main>
+<script src="face-recorder.js"></script>
+</body></html>
