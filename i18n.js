@@ -3,7 +3,7 @@ const I18N = {
   en: {
     'title.recorder': 'Screen Recorder', 'title.editor': 'Video Editor',
     'tagline': 'Free. No watermark. No time limit.',
-    'nav.editor': 'Video editor', 'nav.recorder': 'Back to recorder', 'nav.lang': 'العربية',
+    'nav.editor': 'Video editor', 'nav.recorder': 'Back to recorder', 'nav.camera': 'Camera Studio', 'nav.voice': 'Voice Studio AI', 'nav.meetings': 'Meetings', 'nav.face': 'Face Recorder', 'nav.home': 'Home', 'nav.dashboard': 'Dashboard', 'nav.lang': 'العربية',
     'mode.screen': 'Screen', 'mode.meeting': 'Meeting',
     'empty.title': 'No signal', 'empty.body': 'Press Start recording, then pick what to capture.',
     'start': 'Start recording', 'start.meeting': 'Start meeting recording',
@@ -122,7 +122,7 @@ const I18N = {
   ar: {
     'title.recorder': 'مسجّل الشاشة', 'title.editor': 'محرر الفيديو',
     'tagline': 'مجاني. بلا علامة مائية. بلا حد زمني.',
-    'nav.editor': 'محرر الفيديو', 'nav.recorder': 'العودة إلى المسجّل', 'nav.lang': 'English',
+    'nav.editor': 'محرر الفيديو', 'nav.recorder': 'العودة إلى المسجّل', 'nav.camera': 'استوديو الكاميرا', 'nav.voice': 'استوديو الصوت الذكي', 'nav.meetings': 'الاجتماعات', 'nav.face': 'مسجّل الوجه', 'nav.home': 'الرئيسية', 'nav.dashboard': 'لوحة التحكم', 'nav.lang': 'English',
     'mode.screen': 'الشاشة', 'mode.meeting': 'اجتماع',
     'empty.title': 'لا توجد إشارة', 'empty.body': 'اضغط «بدء التسجيل» ثم اختر ما تريد تسجيله.',
     'start': 'بدء التسجيل', 'start.meeting': 'بدء تسجيل الاجتماع',
