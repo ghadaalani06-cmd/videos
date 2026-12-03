@@ -1,0 +1,27 @@
+name: ScreenStudio UX checks
+
+on:
+  pull_request:
+    branches: [main, security/public-beta-auth]
+  push:
+    branches: [security/public-beta-auth, ux/easier-first-run]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server-side JavaScript
+        run: |
+          node --check server.js
+          node --check api/ai.js
+      - name: Check browser JavaScript
+        run: |
+          node --check room.js
+          node --check voice.js
+          node --check ux.js
+          node --input-type=module --check < auth.js
+          node --input-type=module --check < auth-guard.js

@@ -69,7 +69,7 @@ transcribeBtn.addEventListener('click',async()=>{
  try{
   const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(audioBlob)});
   const result=await ai('transcribe',{audio:base64,mimeType:audioBlob.type||'audio/webm'});
-  $('transcript').value=result.text||'';say('Transcription complete. You can now create a summary or study pack.');
+  $('transcript').value=result.text||'';$('transcript').dispatchEvent(new Event('input',{bubbles:true}));say('Transcription complete. You can now create a summary or study pack.');
  }catch(e){say(e.message)}finally{transcribeBtn.disabled=false}
 });
 $('summary').addEventListener('click',async()=>{
