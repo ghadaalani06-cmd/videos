@@ -352,6 +352,8 @@ async function finalize() {
   if (blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl = URL.createObjectURL(blob);
   lastBlob = blob;
+  window.SCREENSTUDIO_LAST_RECORDING = blob;
+  window.dispatchEvent(new CustomEvent('screenstudio:recording-ready', { detail: { size: blob.size, type: blob.type } }));
   el.preview.src = blobUrl;
   el.preview.muted = false;
   el.preview.controls = true;
