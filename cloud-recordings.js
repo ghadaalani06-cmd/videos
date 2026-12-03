@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const config = window.SCREENSTUDIO_SUPABASE || {};
 const supabase = config.url && config.anonKey ? createClient(config.url, config.anonKey) : null;
 const BUCKET = 'recordings';
+const AUTO_SAVE_KEY = 'screenstudio-cloud-auto-save';
 const $ = (id) => document.getElementById(id);
 
 async function getUser() {
@@ -24,12 +25,46 @@ function safeName(name) {
   return String(name || 'recording').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 90);
 }
 
+async function uploadRecording(blob) {
+  if (!(blob instanceof Blob) || !blob.size) throw new Error('No finished recording is available to upload.');
+  const user = await getUser();
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const filename = `recording-${new Date().toISOString().replace(/[:.]/g, '-') }.${ext}`;
+  const path = `${user.id}/${crypto.randomUUID()}-${safeName(filename)}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+    contentType: blob.type || 'video/webm',
+    upsert: false,
+    cacheControl: '3600'
+  });
+  if (error) throw error;
+  return path;
+}
+
 async function initRecorderSave() {
   const download = $('download');
   if (!download) return;
-  const result = $('result');
-  const actions = download.parentElement || result;
+  const actions = download.parentElement || $('result');
   if (!actions || $('saveCloud')) return;
+
+  const preference = document.createElement('label');
+  preference.style.display = 'flex';
+  preference.style.alignItems = 'center';
+  preference.style.gap = '8px';
+  preference.style.marginTop = '10px';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = localStorage.getItem(AUTO_SAVE_KEY) === 'true';
+  checkbox.id = 'autoSaveCloud';
+  const preferenceText = document.createElement('span');
+  preferenceText.textContent = 'Automatically save finished recordings to my private cloud library';
+  preference.append(checkbox, preferenceText);
+  actions.appendChild(preference);
+  checkbox.addEventListener('change', () => {
+    localStorage.setItem(AUTO_SAVE_KEY, String(checkbox.checked));
+    showStatus(checkbox.checked
+      ? 'Automatic cloud saving is on for future recordings.'
+      : 'Automatic cloud saving is off. You can still save recordings manually.');
+  });
 
   const button = document.createElement('button');
   button.id = 'saveCloud';
@@ -44,31 +79,28 @@ async function initRecorderSave() {
   status.setAttribute('role', 'status');
   actions.appendChild(status);
 
-  button.addEventListener('click', async () => {
-    const blob = window.SCREENSTUDIO_LAST_RECORDING;
-    if (!(blob instanceof Blob) || !blob.size) {
-      showStatus('No finished recording is available to upload.', true);
-      return;
-    }
+  let uploading = false;
+  const save = async (blob, automatic = false) => {
+    if (uploading) return;
+    uploading = true;
     button.disabled = true;
+    checkbox.disabled = true;
+    showStatus(automatic ? 'Automatically uploading your recording…' : 'Uploading recording…');
     try {
-      const user = await getUser();
-      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-      const filename = `recording-${new Date().toISOString().replace(/[:.]/g, '-') }.${ext}`;
-      const path = `${user.id}/${crypto.randomUUID()}-${safeName(filename)}`;
-      showStatus('Uploading recording…');
-      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
-        contentType: blob.type || 'video/webm',
-        upsert: false,
-        cacheControl: '3600'
-      });
-      if (error) throw error;
-      showStatus('Saved securely. Open My Recordings to play or download it.');
+      await uploadRecording(blob);
+      showStatus('Saved securely. Open My Cloud Recordings to play or download it.');
     } catch (error) {
       showStatus(error.message || 'Could not upload recording.', true);
     } finally {
+      uploading = false;
       button.disabled = false;
+      checkbox.disabled = false;
     }
+  };
+
+  button.addEventListener('click', () => save(window.SCREENSTUDIO_LAST_RECORDING));
+  window.addEventListener('screenstudio:recording-ready', (event) => {
+    if (checkbox.checked) save(window.SCREENSTUDIO_LAST_RECORDING, true);
   });
 }
 
