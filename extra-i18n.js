@@ -34,7 +34,8 @@
         if (page === 'camera.html' && sel === '#cameraSelect option') el.textContent = values[i];
         else if (page === 'camera.html' && sel === '.placeholder') el.textContent = values[i];
         else if (page === 'camera.html' && sel === '.switch') el.lastChild.textContent = ' '+values[i];
-        else if ((page === 'camera.html' && sel.startsWith('aside .hint')) || (page === 'face-recorder.html' && sel === '.face-note')) el.textContent = values[i];
+        else if (page === 'camera.html' && sel.startsWith('aside .hint')) el.textContent = values[i];
+        else if (page === 'face-recorder.html' && sel === '.face-note') el.innerHTML = '<strong>'+values[i-1]+'</strong> '+values[i];
         else el.textContent = values[i];
       }
     });
