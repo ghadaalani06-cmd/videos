@@ -68,14 +68,14 @@ transcribeBtn.addEventListener('click',async()=>{
 $('summary').addEventListener('click',async()=>{
  const text=$('transcript').value.trim();if(!text){say('Add or transcribe a transcript first.');return}
  $('summary').disabled=true;say('Creating summary…');
- try{const r=await ai('summarize',{text});$('summaryOut').textContent=r.text;say('Summary ready.')}catch(e){say(e.message)}finally{$('summary').disabled=false}
+ try{const r=await ai('summarize',{text,outputLanguage:window.VOICE_LANG?.()==='ar'?'ar':'en'});$('summaryOut').textContent=r.text;say('Summary ready.')}catch(e){say(e.message)}finally{$('summary').disabled=false}
 });
 $('lectureNotes').addEventListener('click',async()=>{
  const text=$('transcript').value.trim();
  if(!text){say('Add or transcribe a lecture transcript first.');return}
  $('lectureNotes').disabled=true;say('Building your lecture study pack…');
  try{
-  const r=await ai('lecture-notes',{text});
+  const r=await ai('lecture-notes',{text,outputLanguage:window.VOICE_LANG?.()==='ar'?'ar':'en'});
   $('lectureNotesOut').textContent=r.text||'No study notes were returned.';
   say('Lecture study pack ready. You can copy or download it.');
  }catch(e){say(e.message)}finally{$('lectureNotes').disabled=false}
