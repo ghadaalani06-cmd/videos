@@ -6,7 +6,7 @@ const GROQ_URL = 'https://api.groq.com/openai/v1';
 const windows = new Map();
 const WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 8;
-const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+// Vercel serverless request bodies are limited; keep base64 payloads below that ceiling.\nconst MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 
 function rateLimit(userId) {
   const now = Date.now();
@@ -89,7 +89,7 @@ module.exports = async function handler(req, res) {
 
     if (action === 'transcribe') {
       if (typeof body.audio !== 'string' || body.audio.length > 4 / 3 * MAX_AUDIO_BYTES + 8 || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.audio)) {
-        return jsonError(res, 400, 'Audio is missing or too large. Choose a recording under 15 MB.');
+        return jsonError(res, 400, 'Audio is missing or too large. Choose a recording under 3 MB.');
       }
       const bytes = Buffer.from(body.audio, 'base64');
       if (!bytes.length || bytes.length > MAX_AUDIO_BYTES) return jsonError(res, 400, 'Audio is empty or too large.');
