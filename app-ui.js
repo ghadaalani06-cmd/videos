@@ -9,8 +9,9 @@ function install(){
     const home=document.createElement('a');
     home.className='nav home-nav';
     home.href='index.html';
-    home.textContent='← Back to landing page';
-    home.setAttribute('aria-label','Back to landing page');
+    home.textContent=document.documentElement.lang==='ar'?'العودة إلى الرئيسية ←':'← Back to landing page';
+    home.setAttribute('aria-label',document.documentElement.lang==='ar'?'العودة إلى الصفحة الرئيسية':'Back to landing page');
+    document.addEventListener('langchange',()=>{home.textContent=document.documentElement.lang==='ar'?'العودة إلى الرئيسية ←':'← Back to landing page';home.setAttribute('aria-label',document.documentElement.lang==='ar'?'العودة إلى الصفحة الرئيسية':'Back to landing page')});
     host.insertBefore(home,host.firstChild);
   }
   if(document.getElementById('themeToggle'))return;
