@@ -1,0 +1,61 @@
+(() => {
+const $ = id => document.getElementById(id);
+const status = $('status'), player = $('player'), transcribeBtn = $('transcribe');
+let recorder = null, stream = null, chunks = [], audioBlob = null, audioUrl = null, paused = false;
+function say(s){status.textContent=s}
+function setAudio(blob){
+ audioBlob=blob;
+ if(audioUrl) URL.revokeObjectURL(audioUrl);
+ audioUrl=URL.createObjectURL(blob); player.src=audioUrl; player.hidden=false;
+ transcribeBtn.disabled=false; $('downloadAudio').disabled=false;
+}
+$('record').addEventListener('click',async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Audio recording is not supported in this browser.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:true}); chunks=[];
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  recorder.onstop=()=>{setAudio(new Blob(chunks,{type:recorder.mimeType||'audio/webm'}));stream?.getTracks().forEach(t=>t.stop());stream=null;say('Recording ready. Play it back or transcribe it.')};
+  recorder.start(1000); paused=false;
+  $('record').disabled=true;$('pause').disabled=false;$('stop').disabled=false;say('Recording…');
+ }catch(e){say(e.message||'Could not start microphone recording.')}
+});
+$('pause').addEventListener('click',()=>{
+ if(!recorder)return;
+ if(!paused){recorder.pause();paused=true;$('pause').textContent='Resume';say('Recording paused.')}
+ else{recorder.resume();paused=false;$('pause').textContent='Pause';say('Recording…')}
+});
+$('stop').addEventListener('click',()=>{
+ if(recorder&&recorder.state!=='inactive')recorder.stop();
+ $('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';
+});
+$('file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f){setAudio(f);say('Audio file ready: '+f.name)}});
+$('downloadAudio').addEventListener('click',()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=audioUrl;a.download='voice-recording.'+((audioBlob.type.includes('mp4'))?'m4a':'webm');a.click()});
+async function ai(action,extra={}){
+ const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||'AI request failed');return data;
+}
+transcribeBtn.addEventListener('click',async()=>{
+ if(!audioBlob)return;
+ transcribeBtn.disabled=true;say('Transcribing audio… this may take a little while.');
+ try{
+  const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(audioBlob)});
+  const result=await ai('transcribe',{audio:base64,mimeType:audioBlob.type||'audio/webm'});
+  $('transcript').value=result.text||'';say('Transcription complete.');
+ }catch(e){say(e.message)}finally{transcribeBtn.disabled=false}
+});
+$('summary').addEventListener('click',async()=>{
+ const text=$('transcript').value.trim();if(!text){say('Add or transcribe a transcript first.');return}
+ $('summary').disabled=true;say('Creating summary…');
+ try{const r=await ai('summarize',{text});$('summaryOut').textContent=r.text;say('Summary ready.')}catch(e){say(e.message)}finally{$('summary').disabled=false}
+});
+$('translate').addEventListener('click',async()=>{
+ const text=$('transcript').value.trim();if(!text){say('Add or transcribe a transcript first.');return}
+ $('translate').disabled=true;say('Translating…');
+ try{const r=await ai('translate',{text,language:$('language').value});$('translationOut').textContent=r.text;say('Translation ready.')}catch(e){say(e.message)}finally{$('translate').disabled=false}
+});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const text=$(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(text);say('Copied to clipboard.')}catch{say('Clipboard access was unavailable.')}}));
+document.querySelectorAll('[data-download]').forEach(b=>b.addEventListener('click',()=>{const text=$(b.dataset.download).textContent;const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=b.dataset.download==='summaryOut'?'summary.txt':'translation.txt';a.click();URL.revokeObjectURL(a.href)}));
+})();
