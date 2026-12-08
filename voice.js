@@ -57,6 +57,7 @@ $('pause').addEventListener('click',()=>{
  if(!paused){recorder.pause();paused=true;$('pause').textContent=window.VOICE_T?.('Resume','استئناف')||'Resume';say('Recording paused.')}
  else{recorder.resume();paused=false;$('pause').textContent=window.VOICE_T?.('Pause','إيقاف مؤقت')||'Pause';say('Recording…')}
 });
+$('chooseFile').addEventListener('click',()=> $('file').click());
 $('stop').addEventListener('click',()=>{
  if(recorder&&recorder.state!=='inactive')recorder.stop();
 });
