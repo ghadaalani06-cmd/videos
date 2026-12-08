@@ -13,7 +13,7 @@
 <section class="intro"><p class="eyebrow">VOICE STUDIO</p><h1>Record. Transcribe. Understand.</h1><p>Capture your voice, turn audio into text, create concise summaries, build lecture study packs, and translate your transcript.</p></section>
 <section class="panel">
 <h2>1. Record or upload audio</h2>
-<div class="controls"><button id="record" class="primary">Start recording</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><button id="chooseFile" class="upload" type="button">Choose audio file</button><input id="file" class="file-input" type="file" accept="audio/*" aria-label="Choose audio file"></div>
+<div class="controls"><button id="record" class="primary">Start recording</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><label class="upload file-picker">Choose one audio file<input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.mp4,.webm,.ogg,.oga,.flac" aria-label="Choose one audio file"></label></div>
 <p id="status" role="status" aria-live="polite">Allow microphone access when prompted, or choose an audio file.</p>
 <audio id="player" controls hidden></audio>
 <div class="controls"><button id="transcribe" class="primary" disabled>Transcribe audio</button><button id="downloadAudio" disabled>Download audio</button></div>
